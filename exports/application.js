@@ -958,19 +958,105 @@ export class Application {
       }
 
       // Controllers are stable, time to handle targets
-      for (const map of this._controllerInstanceMap.values()) {
-        this._connectTargets(map)
-      }
+      this._reconcileTargets(this.rootElement)
     });
   }
 
   /**
-   * @param {Map<string, Controller>} map
+   * @param {ShadowRoot | Element} rootElement
    */
-  _connectTargets (map) {
-    for (const controller of map.values()) {
-      this._reconcileTargets(controller);
+  _reconcileTargets (rootElement) {
+    /**
+     * A per controller map of targets to connect. This prevents doing lots of extra work.
+     * @type {Map<Controller, Map<string, Set<Element>>>}
+     */
+    const desired = new Map()
+
+    for (const node of rootElement.querySelectorAll("[flow-target]")) {
+      const str = node.getAttribute("flow-target")
+      if (!str) { continue }
+      for (const attr of str.split(/\s+/)) {
+        const dot = attr.indexOf(".");
+
+        if (dot < 0) {
+          continue;
+        }
+
+        const controllerName = attr.slice(0, dot);
+        const controller = this.getClosestParentController(node, controllerName);
+
+        if (!controller) { continue }
+
+        const targetName = attr.slice(dot + 1)
+
+        if (!targetName) { continue }
+
+        let targetMap = desired.get(controller)
+
+        if (!targetMap) {
+          targetMap = new Map()
+          desired.set(controller, targetMap)
+        }
+
+        let set = targetMap.get(targetName)
+
+        if (!set) {
+          set = new Set()
+          targetMap.set(targetName, set)
+        }
+
+        set.add(node)
+      }
     }
+
+    /** @type {Map<string, Set<Element>>} */
+    const emptyMap = new Map()
+    for (const controllerMap of this._controllerInstanceMap.values()) {
+      for (const controller of controllerMap.values()) {
+        this._diffTargets(controller, desired.get(controller) ?? emptyMap)
+      }
+    }
+  }
+
+  /**
+   * @param {Controller} controller
+   * @param {Map<string, Set<Element>>} targetMap
+   */
+  _diffTargets (controller, targetMap) {
+    const Ctor = /** @type {typeof Controller} */ (controller.constructor);
+
+    let byName = this._targetConnectionMap.get(controller);
+    if (!byName) {
+      byName = new Map();
+      this._targetConnectionMap.set(controller, byName);
+    }
+
+    Ctor.targets.forEach((targetName) => {
+
+      let connectedTargets = byName.get(targetName);
+      if (!connectedTargets && controller.isConnected) {
+        connectedTargets = new Set();
+        byName.set(targetName, connectedTargets);
+      }
+
+      // Still need a set in to be able to disconnect
+      const targetElements = targetMap.get(targetName)
+
+      if (connectedTargets) {
+        if (controller.isConnected && targetElements) {
+          for (const el of targetElements) {
+            if (connectedTargets.has(el)) continue;
+            connectedTargets.add(el);
+            this._fireTargetConnected(controller, targetName, el);
+          }
+        }
+        for (const el of connectedTargets) {
+          if (targetElements && targetElements.has(el)) continue;
+          connectedTargets.delete(el);
+          this._fireTargetDisconnected(controller, targetName, el);
+        }
+      }
+    });
   }
 
   /**
@@ -1474,44 +1560,6 @@ export class Application {
     }
 
     listeners.set(parsedAction.source, { target, eventName, fn, options });
-  }
-
-  /** @param {Controller} controller */
-  _reconcileTargets(controller) {
-    const Ctor = /** @type {typeof Controller} */ (controller.constructor);
-
-    let byName = this._targetConnectionMap.get(controller);
-    if (!byName) {
-      byName = new Map();
-      this._targetConnectionMap.set(controller, byName);
-    }
-
-    Ctor.targets.forEach((targetName) => {
-      let connectedTargets = byName.get(targetName);
-      if (!connectedTargets && controller.isConnected) {
-        connectedTargets = new Set();
-        byName.set(targetName, connectedTargets);
-      }
-
-      const desired = new Set(
-        this.targetsForController(controller, targetName),
-      );
-
-      if (connectedTargets) {
-        if (controller.isConnected) {
-          for (const el of desired) {
-            if (connectedTargets.has(el)) continue;
-            connectedTargets.add(el);
-            this._fireTargetConnected(controller, targetName, el);
-          }
-        }
-        for (const el of connectedTargets) {
-          if (desired.has(el)) continue;
-          connectedTargets.delete(el);
-          this._fireTargetDisconnected(controller, targetName, el);
-        }
-      }
-    });
   }
 
   /**
