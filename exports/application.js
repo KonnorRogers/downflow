@@ -573,17 +573,23 @@ export class Application {
    * @param {string} controllerName
    */
   getClosestController(root, controllerName) {
-    /** @type {Controller | null | undefined} */
-    let controller = null;
+    // /** @type {Controller | null | undefined} */
+    // let controller = null;
 
-    this.walkParentElements(root, (el) => {
-      controller = this.getController(el, controllerName);
+    // this.walkParentElements(root, (el) => {
+    //   controller = this.getController(el, controllerName);
 
-      // end the walk early.
-      if (controller) {
-        return true;
-      }
-    });
+    //   // end the walk early.
+    //   if (controller) {
+    //     return true;
+    //   }
+    // });
+
+    const el = root.closest(`[flow-controller~='${controllerName}']`)
+
+    if (!el) { return null }
+
+    const controller = this.getController(el, controllerName)
 
     return /** @type {Controller | null | undefined} */ (controller);
   }
@@ -592,24 +598,34 @@ export class Application {
    * Search upwards from current node to find closest controller for a given name. This *excludes* the root element.
    * @param {Element} root
    * @param {string} controllerName
+   * @returns {Controller | undefined | null}
    */
   getClosestParentController(root, controllerName) {
     /** @type {Controller | null | undefined} */
     let controller = null;
 
-    this.walkParentElements(root, (el) => {
-      if (root === el) {
-        return;
-      }
+    // this.walkParentElements(root, (el) => {
+    //   if (root === el) {
+    //     return;
+    //   }
 
-      controller = this.getController(el, controllerName);
+    //   controller = this.getController(el, controllerName);
 
-      // end the walk early.
-      if (controller) {
-        return true;
-      }
-    });
+    //   // end the walk early.
+    //   if (controller) {
+    //     return true;
+    //   }
+    // });
 
+    const parent = root.parentElement
+
+    if (!parent) { return null }
+
+    const el = parent.closest(`[flow-controller~='${controllerName}']`)
+
+    if (!el) { return null }
+
+    controller = this.getController(el, controllerName)
     return controller;
   }
 
@@ -628,16 +644,25 @@ export class Application {
      */
     let element = null;
 
-    this.walkParentElements(root, (el) => {
-      /** Don't skip root because the closest controller could be the current controller. */
-      controller = this.getController(el, controllerName);
+    // this.walkParentElements(root, (el) => {
+    //   /** Don't skip root because the closest controller could be the current controller. */
+    //   controller = this.getController(el, controllerName);
 
-      // end the walk early.
-      if (controller) {
-        element = el;
-        return true;
-      }
-    });
+    //   // end the walk early.
+    //   if (controller) {
+    //     element = el;
+    //     return true;
+    //   }
+    // });
+
+    element = root.closest(`[flow-controller~='${controllerName}']`)
+
+    if (!element) { return null }
+
+    controller = this.getController(element, controllerName)
+
+    // Controller may be null if never registered.
+    if (!controller) { return null }
 
     return element;
   }
@@ -648,19 +673,22 @@ export class Application {
    * @returns {string | undefined | null}
    */
   getClosestContextString(root) {
-    /** @type {string | null | undefined} */
-    let contextString = null;
+    // /** @type {string | null | undefined} */
+    // let contextString = null;
 
-    this.walkParentElements(root, (el) => {
-      contextString = this.getContextBinding(el);
+    // this.walkParentElements(root, (el) => {
+    //   contextString = this.getContextBinding(el);
 
-      if (contextString) {
-        // end the walk early.
-        return true;
-      }
-    });
+    //   if (contextString) {
+    //     // end the walk early.
+    //     return true;
+    //   }
+    // });
 
-    return contextString;
+    const el = root.closest("[flow-context]")
+    if (!el) { return null }
+
+    return el.getAttribute("flow-context")
   }
 
   /**
@@ -903,6 +931,7 @@ export class Application {
       // Walk the DOM. Find any changes and upgrade / downgrade accordingly.
       this.walkElements(root, (el) => {
         seen.set(el, true);
+
         this._reconcileBindAttribute(el); // this is a special case and purposely not part of reconcile bindings because the "bind" attribute is "writer", not a "reader".
         this._reconcileControllers(el); // desired flow-controller names vs connected
         this._reconcileActions(el); // desired action sources vs listener map
@@ -940,9 +969,7 @@ export class Application {
    */
   _connectTargets (map) {
     for (const controller of map.values()) {
-      if (controller.isConnected) {
-        this._reconcileTargets(controller);
-      }
+      this._reconcileTargets(controller);
     }
   }
 
@@ -1001,6 +1028,7 @@ export class Application {
     }
 
     const map = this._controllerInstanceMap.get(el);
+
     if (!map) {
       return
     };
@@ -1459,25 +1487,29 @@ export class Application {
     }
 
     Ctor.targets.forEach((targetName) => {
-      let connected = byName.get(targetName);
-      if (!connected) {
-        connected = new Set();
-        byName.set(targetName, connected);
+      let connectedTargets = byName.get(targetName);
+      if (!connectedTargets && controller.isConnected) {
+        connectedTargets = new Set();
+        byName.set(targetName, connectedTargets);
       }
 
       const desired = new Set(
         this.targetsForController(controller, targetName),
       );
 
-      for (const el of desired) {
-        if (connected.has(el)) continue;
-        connected.add(el);
-        this._fireTargetConnected(controller, targetName, el);
-      }
-      for (const el of connected) {
-        if (desired.has(el)) continue;
-        connected.delete(el);
-        this._fireTargetDisconnected(controller, targetName, el);
+      if (connectedTargets) {
+        if (controller.isConnected) {
+          for (const el of desired) {
+            if (connectedTargets.has(el)) continue;
+            connectedTargets.add(el);
+            this._fireTargetConnected(controller, targetName, el);
+          }
+        }
+        for (const el of connectedTargets) {
+          if (desired.has(el)) continue;
+          connectedTargets.delete(el);
+          this._fireTargetDisconnected(controller, targetName, el);
+        }
       }
     });
   }
