@@ -175,6 +175,10 @@
     }
   }
 
+  ol > li::marker {
+    content: "";
+  }
+
   /* @media screen and (max-width: 450px) { */
   /*   .color-switcher-desktop { */
   /*     display: none; */

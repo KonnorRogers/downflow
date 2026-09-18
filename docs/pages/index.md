@@ -3,6 +3,12 @@ layout: default.njk
 title: Downflow
 ---
 
+<pre><code>
+{{ collections.all | renderTree }}
+</code></pre>
+
+{{ collections.all | renderTreeAsOrderedList | safe }}
+
 <div class="hero">
   <img
     class="pixel"
