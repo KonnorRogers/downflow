@@ -24,7 +24,8 @@ export class Controller {
    */
   constructor({ element, application, controllerName }) {
     const ctor = /** @type {typeof Controller} */ (this.constructor);
-    if (!ctor.__finalized__) {
+    // use Object.hasOwn() to not mess with subclasses.
+    if (Object.hasOwn(ctor, "__finalized__")) {
       ctor.__finalized__ = true;
       ctor.targets.forEach((targetName) => {
         // Make sure target calls are accessible in the constructor.

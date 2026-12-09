@@ -76,7 +76,7 @@ export class Application {
 
     if (!(options.rootElement instanceof Element)) {
       throw new Error(
-        `The rootElement must an Element. Was given ${options.rootElement}`,
+        `The rootElement must be an Element or ShadowRoot. Was given ${options.rootElement}`,
       );
     }
 
@@ -258,8 +258,8 @@ export class Application {
       end: `End`,
       page_up: `PageUp`,
       page_down: `PageDown`,
-      [`[a-z]`]: /[a-z]/,
-      [`[0-9]`]: /[0-9]/,
+      [`[a-z]`]: /^[a-z]$/,
+      [`[0-9]`]: /^[0-9]$/,
     };
 
     /**
@@ -662,7 +662,7 @@ export class Application {
   start(options = {}) {
     this.abortController = new AbortController();
     this.rootElement =
-      options.rootElement || document.documentElement || this.rootElement;
+      options.rootElement || this.rootElement || document.documentElement;
 
     // move the form listeners here — in the constructor abortController is undefined,
     // so they were never tied to the signal and leaked across stop/start.
@@ -1186,7 +1186,7 @@ export class Application {
         // Make it false so we have to override it in the loop.
         shouldCallFunction = false;
         for (const [key, value] of Object.entries(keymapSchema)) {
-          const keyRegex = new RegExp(key);
+          const keyRegex = new RegExp(key, "i");
 
           if (eventModifier.match(keyRegex)) {
             // Now we know they want this key.
@@ -1408,10 +1408,11 @@ export class Application {
     if (!attributeText) return;
     const [attr, key] = attributeText.split(":");
     const value = this.resolveValue(el, key);
-    if (value == null) {
-      el.removeAttribute(attr);
-      return;
+    if (value == null || value === false || value === true) {
+      el.toggleAttribute(attr, Boolean(value));
+      return
     }
+
     el.setAttribute(attr, String(value));
   }
 
