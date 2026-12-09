@@ -1,4 +1,10 @@
-## Next
+## Unreleased
+
+- Fixed a bug where `rootElement` was not properly being set.
+- Fixed a bug with boolean attributes not properly using using `toggleAttribute`.
+- Fixed a bug where keys like `esc` would fire on every key stroke.
+
+## 1.0.0
 
 - `flow-context` can be one of `$form`, `$context`, or `<controller-name>`, and will read from the controller's `context`
 - Added global `application.functions` that can be called from anywhere
