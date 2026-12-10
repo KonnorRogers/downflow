@@ -1542,7 +1542,10 @@ var Controller = class {
     }
     const formAttr = this.element?.getAttribute?.("form");
     if (formAttr) {
-      return this.element.querySelector(`#${formAttr}`);
+      return (
+        /** @type {HTMLElement} */
+        this.element.getRootNode()?.querySelector?.(`#${formAttr}`)
+      );
     }
     return this.element.closest("form") || null;
   }
@@ -1946,11 +1949,13 @@ var Application = class {
     this._bindingSignatures = /* @__PURE__ */ new Map();
     this.started = false;
     this._pauseCount = 0;
+    this.controllerAttribute = "flow-controller";
     this.getControllerBinding = (node) => {
-      return node.getAttribute?.("flow-controller");
+      return node.getAttribute?.(this.controllerAttribute);
     };
+    this.targetAttribute = "flow-target";
     this.getTargetBinding = (node) => {
-      return node.getAttribute?.(`flow-target`)?.split(/\s+/);
+      return node.getAttribute?.(this.targetAttribute)?.split(/\s+/);
     };
     this.getTextBinding = (node) => {
       return node.getAttribute?.("flow-text");
@@ -2157,17 +2162,22 @@ var Application = class {
    * @param {() => void} fn
    */
   flushChanges(fn) {
-    if (this._pauseCount === 0) {
-      this.observer?.disconnect();
+    const outermost = this._pauseCount === 0;
+    if (outermost) {
+      const pending = this.observer?.takeRecords() ?? [];
+      if (pending.length) this.handleMutations(pending);
     }
     this._pauseCount++;
     try {
       fn();
     } finally {
       this._pauseCount--;
-      if (this._pauseCount === 0 && this.started) {
-        this.observer?.takeRecords();
-        this._observe();
+      if (outermost && this.started) {
+        const records = this.observer?.takeRecords() ?? [];
+        const insertedElements = records.some(
+          (r) => r.type === "childList" && [...r.addedNodes].some((n) => n.nodeType === Node.ELEMENT_NODE)
+        );
+        if (insertedElements) this.handleMutations(records);
       }
     }
   }
@@ -2697,29 +2707,12 @@ var Application = class {
    */
   targetsForController(controller, targetName) {
     const { element, controllerName } = controller;
-    const targets = [];
-    this.walkElements(element, (node) => {
-      if (element === node) {
-        return;
-      }
-      const parsedBindings = this.parseTargetBinding(node);
-      if (parsedBindings.length <= 0) {
-        return;
-      }
-      parsedBindings.forEach((binding) => {
-        if (binding.controllerName !== controllerName) {
-          return;
-        }
-        if (binding.target !== targetName) {
-          return;
-        }
-        if (this.getClosestParentController(node, controllerName) !== controller) {
-          return;
-        }
-        targets.push(node);
-      });
-    });
-    return targets;
+    const selector = `[${CSS.escape(this.targetAttribute)}~="${CSS.escape(controllerName)}.${CSS.escape(targetName)}"]`;
+    return Array.from(element.querySelectorAll(selector)).filter(
+      (target) => target.parentElement?.closest(
+        `[${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"]`
+      ) === element
+    );
   }
   /**
    * @param {string} str
@@ -3196,4 +3189,4 @@ export {
   * @license MIT
   **)
 */
-//# sourceMappingURL=chunk-2BTCJDIH.js.map
+//# sourceMappingURL=chunk-R27TFCP7.js.map
