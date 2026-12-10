@@ -11,6 +11,7 @@ export { Controller };
  * @property {string} name
  * @property {(el: Element) => any} run
  * @property {(attributeName: string) => boolean} match
+ * @property {(el: Element) => string[]} [references]  Binding keys this effect reads.
  */
 
 /**
@@ -354,6 +355,10 @@ export class Application {
         match(attributeName) {
           return Boolean(attributeName.match(/flow-text/));
         },
+        references: (el) => {
+          const b = this.getTextBinding(el);
+          return b ? [b.split("|")[0].trim()] : [];
+        },
       },
       {
         name: "__downflow__properties",
@@ -361,12 +366,20 @@ export class Application {
         match(attributeName) {
           return Boolean(attributeName.match(/flow-prop/));
         },
+        references: (el) => {
+          const key = this.getPropertyBinding(el)?.split(":")[1];
+          return key ? [key] : [];
+        },
       },
       {
         name: "__downflow__attributes",
         run: (el) => this._effectAttributes(el),
         match(attributeName) {
           return Boolean(attributeName.match(/flow-attr/));
+        },
+        references: (el) => {
+          const key = this.getAttributeBinding(el)?.split(":")[1];
+          return key ? [key] : [];
         },
       },
     ];
@@ -604,60 +617,45 @@ export class Application {
   }
 
   /**
+  * @param {string} key
+  * @returns {{ negatives: number, contextString: string | null, keys: string[] }}
+  */
+  _parseReference(key) {
+    let negatives = 0;
+    while (key[negatives] === "!") negatives++;
+    key = key.slice(negatives);
+
+    /** @type {string | null} */
+    let contextString = null;
+
+    const hash = key.indexOf("#");
+    if (hash !== -1) {
+      contextString = key.slice(0, hash);
+      key = key.slice(hash + 1);
+    }
+
+    const keys = key.split(".");
+    if (keys[0] === "$form" || keys[0] === "$context") {
+      contextString = /** @type {string} */ (keys.shift());
+    }
+
+    return { negatives, contextString, keys };
+  }
+
+  /**
    * @param {Element} el
    * @param {string | null} key
    */
   resolveValue(el, key) {
-    if (!key) {
-      return null;
-    }
+    if (!key) return null;
 
-    let negativeLength = 0;
-
-    // Handle cases of things like `!context.foo`
-    if (key.startsWith("!")) {
-      const negatives = key.match(/^\!+/g)?.[0];
-      if (negatives) {
-        negativeLength = negatives.length;
-      }
-    }
-
-    key = key.slice(negativeLength);
-
-    /**
-     * @type {string | null}
-     */
-    let contextString = null;
-
-    if (key.includes("#")) {
-      const splitKeys = key.split(/#/);
-      const controllerName = splitKeys[0];
-      key = splitKeys.slice(1).join("");
-      contextString = controllerName;
-    }
-
-    const keys = key.split(/\./g);
-
-    const firstKey = keys[0];
-
-    if (firstKey === "$form" || firstKey === "$context") {
-      contextString = firstKey;
-      keys.shift();
-    }
-
+    const { negatives, contextString, keys } = this._parseReference(key);
     const context = this.resolveContext(el, contextString);
 
     let value = dig(context, ...keys);
+    if (isRef(value)) value = value.value;
 
-    if (isRef(value)) {
-      value = value.value;
-    }
-
-    // Marshal the negatives
-    for (let i = 0; i < negativeLength; i++) {
-      value = !value;
-    }
-
+    for (let i = 0; i < negatives; i++) value = !value;
     return value;
   }
 
@@ -749,7 +747,7 @@ export class Application {
   }
 
   /**
-   * Finds a map of controllers based on the element and controllerName.
+   * Finds a controller instance based on the element and controllerName.
    * @param {Element} element
    * @param {string} controllerName
    * @return {null | undefined | Controller}
@@ -1567,36 +1565,34 @@ export class Application {
    */
   _generateSignature(el) {
     let signature = "";
-    // not sure if this is the best way to "diff" an element, but this allows custom plugins.
+    const referenced = new Set();
+
     for (const attr of el.attributes) {
       for (const effect of this._effects) {
         if (effect.match(attr.name)) {
-          if (signature.length > 0) {
-            signature += ">> ";
-          }
+          if (signature.length > 0) signature += ">> ";
           signature += attr.name + ">> " + attr.value;
+
+          for (const key of effect.references?.(el) ?? []) {
+            const { contextString } = this._parseReference(key);
+            if (contextString) referenced.add(contextString);
+          }
           break;
         }
       }
     }
 
-    if (signature.length === 0) {
-      return null;
-    }
+    if (signature.length === 0) return null;
 
-    const context = this.getClosestContextString(el) ?? "";
+    const context = this.getClosestContextString(el);
+    if (context) referenced.add(context);
 
-    // resolve the controller *instance* the string points at in case the underlying controller changes.
-    // keywords ($form/$context) don't resolve to a controller, so they stay as a blank stirng.
-    let controllerId = "";
-    if (context && context !== "$form" && context !== "$context") {
-      const controller = this.getClosestController(el, context);
-      if (controller) {
-        controllerId = this._idForController(controller).toString();
-        if (controllerId) {
-          signature = signature + `>> controller >> ${controllerId}`;
-        }
-      }
+    for (const name of referenced) {
+      if (name === "$form" || name === "$context") continue;
+      const controller = this.getClosestController(el, name);
+      signature += `>> controller:${name} >> ${
+        controller ? this._idForController(controller) : "none"
+      }`;
     }
 
     return signature;

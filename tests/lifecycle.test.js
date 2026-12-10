@@ -397,3 +397,36 @@ test("Should destroy the controller when the flow-controller attribute is remove
   assert.equal(application.getController(el, "example"), undefined);
   assert.equal(application._connectedElements.size, 0);
 });
+
+test("binds to a controller registered after start", async () => {
+  const container = await fixture(html`
+    <div>
+      <div flow-controller="counter">
+        <span flow-text="counter#count"></span>
+      </div>
+    </div>
+  `);
+
+  const application = start({ rootElement: container });
+  application.register(
+    class Counter extends Controller {
+      static controllerName = "counter";
+      constructor (...args) {
+        super(...args)
+        this.context = {
+          count: 5
+        }
+      }
+    }
+  );
+  await aTimeout(0);
+
+  assert.equal(container.querySelector("span").textContent, "5");
+
+  const controller = application.getController(container.querySelector("div[flow-controller]"), "counter")
+
+  controller.context.count = 6
+  await aTimeout(0);
+  assert.equal(container.querySelector("span").textContent, "6");
+
+});
