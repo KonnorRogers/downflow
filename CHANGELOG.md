@@ -3,6 +3,7 @@
 - Fixed a bug where `rootElement` was not properly being set.
 - Fixed a bug with boolean attributes not properly using using `toggleAttribute`.
 - Fixed a bug where keys like `esc` would fire on every key stroke.
+- Fixed bugs around controller lifecycles, controller signatures, and lazy registered controllers.
 
 ## 1.0.0
 
