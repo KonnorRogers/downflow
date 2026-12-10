@@ -240,3 +240,23 @@ test("Should remove global listeners when the element is removed", async () => {
   await clickOnElement(document.querySelector("div"));
   Sinon.assert.calledOnce(clickSpy);
 });
+
+test("Should not abandon the whole walk on errors", async () => {
+  const container = await fixture(html`
+    <div>
+      <div id="one" flow-action="click@windw->x#y"></div>
+      <div id="two" flow-text="foo"></div>
+    </div>
+  `);
+
+  const application = start({ rootElement: container });
+
+  application.context = {
+    foo: "bar"
+  }
+
+  await aTimeout(0)
+
+  assert.equal(document.querySelector("#two").textContent, "bar")
+
+})
