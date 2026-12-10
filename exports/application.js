@@ -149,21 +149,24 @@ export class Application {
     /** @type {number} */
     this._pauseCount = 0;
 
+    this.controllerAttribute = "flow-controller"
     /**
      * The attribute to use for finding a controller. Defaults to "flow-controller".
      * @type {(node: Element) => string | null | undefined}
      */
     this.getControllerBinding = (node) => {
-      return node.getAttribute?.("flow-controller");
+      return node.getAttribute?.(this.controllerAttribute);
     };
 
+    this.targetAttribute = "flow-target"
     /**
      * The attribute to use for finding a controller. Defaults to "flow-target".
      * @type {(node: Element) => string[] | null | undefined}
      */
     this.getTargetBinding = (node) => {
-      return node.getAttribute?.(`flow-target`)?.split(/\s+/);
+      return node.getAttribute?.(this.targetAttribute)?.split(/\s+/);
     };
+
 
     /**
      * The attribute to use for finding text updates. Defaults to "flow-text".
@@ -439,19 +442,29 @@ export class Application {
    * @param {() => void} fn
    */
   flushChanges(fn) {
-    if (this._pauseCount === 0) {
-      this.observer?.disconnect();
+    const outermost = this._pauseCount === 0;
+
+    if (outermost) {
+      // Anything pending now came from the outside world, not from us.
+      const pending = this.observer?.takeRecords() ?? [];
+      if (pending.length) this.handleMutations(pending);
     }
 
     this._pauseCount++;
-
     try {
       fn();
     } finally {
       this._pauseCount--;
-      if (this._pauseCount === 0 && this.started) {
-        this.observer?.takeRecords(); // drop records our own writes generated
-        this._observe(); // re-attach
+      if (outermost && this.started) {
+        const records = this.observer?.takeRecords() ?? [];
+        // Only newly inserted *elements* can introduce new bindings,
+        // controllers, actions or targets.
+        const insertedElements = records.some(
+          (r) =>
+            r.type === "childList" &&
+            [...r.addedNodes].some((n) => n.nodeType === Node.ELEMENT_NODE),
+        );
+        if (insertedElements) this.handleMutations(records);
       }
     }
   }
@@ -1088,42 +1101,14 @@ export class Application {
   targetsForController(controller, targetName) {
     const { element, controllerName } = controller;
 
-    /**
-     * @type {Element[]}
-     */
-    const targets = [];
+    const selector = `[${CSS.escape(this.targetAttribute)}~="${CSS.escape(controllerName)}.${CSS.escape(targetName)}"]`;
 
-    this.walkElements(element, (node) => {
-      // skip ourselves.
-      if (element === node) {
-        return;
-      }
-
-      const parsedBindings = this.parseTargetBinding(node);
-
-      if (parsedBindings.length <= 0) {
-        return;
-      }
-
-      parsedBindings.forEach((binding) => {
-        if (binding.controllerName !== controllerName) {
-          return;
-        }
-        if (binding.target !== targetName) {
-          return;
-        }
-
-        if (
-          this.getClosestParentController(node, controllerName) !== controller
-        ) {
-          return;
-        }
-
-        targets.push(node);
-      });
-    });
-
-    return targets;
+    return Array.from(element.querySelectorAll(selector)).filter(
+      (target) =>
+        target.parentElement?.closest(
+          `[${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"]`,
+        ) === element,
+    );
   }
 
   /**

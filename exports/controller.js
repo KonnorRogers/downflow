@@ -112,7 +112,7 @@ export class Controller {
     const formAttr = this.element?.getAttribute?.("form");
 
     if (formAttr) {
-      return this.element.querySelector(`#${formAttr}`);
+      return /** @type {HTMLElement} */ (this.element.getRootNode())?.querySelector?.(`#${formAttr}`);
     }
 
     return this.element.closest("form") || null;
