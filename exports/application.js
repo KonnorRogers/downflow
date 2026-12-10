@@ -93,9 +93,9 @@ export class Application {
      */
 
     /**
-     * @type {WeakMap<Controller, number>}
+     * @type {ClearableWeakMap<Controller, number>}
      */
-    this._controllerIds = new WeakMap();
+    this._controllerIds = new ClearableWeakMap();
 
     /** @type {number} */
     this._controllerSequentialId = 0;
@@ -116,16 +116,22 @@ export class Application {
     this._actionListenerMap = new Map();
 
     /**
-     * A Map of all controller instances attached to a particular element
-     * @type {Map<Element, Map<string, Controller>>}
+     * A WeakMap of all controller instances attached to a particular element
+     * @type {ClearableWeakMap<Element, Map<string, Controller>>}
      */
-    this._controllerInstanceMap = new Map();
+    this._controllerInstanceMap = new ClearableWeakMap();
+
+    /**
+     * A Set of all elements with connected controllers.
+     * @type {Set<Element>}
+     */
+    this._connectedElements = new Set();
 
     /**
      * A Map to track if a target has connected or not for a particular controller.
-     * @type {Map<Controller, Map<string, Set<Element>>>}
+     * @type {ClearableWeakMap<Controller, Map<string, Set<Element>>>}
      */
-    this._targetConnectionMap = new Map();
+    this._targetConnectionMap = new ClearableWeakMap();
 
     /**
      * last-seen text|attr|prop signature
@@ -690,7 +696,7 @@ export class Application {
 
     this.observer?.disconnect();
 
-    for (const el of [...this._controllerInstanceMap.keys()]) {
+    for (const el of [...this._connectedElements.keys()]) {
       this._destroyElement(el);
     }
 
@@ -805,9 +811,9 @@ export class Application {
       });
 
       // Find detached elements
-      for (const el of [...this._controllerInstanceMap.keys()]) {
+      for (const el of this._connectedElements) {
         if (!seen.has(el)) {
-          // Don't fully delete this controller so we can re-use it.
+          // Don't fully delete this controller so we can re-use it if its rapidly connected / disconnected via moves.
           this._disconnectElement(el);
         }
       }
@@ -825,10 +831,13 @@ export class Application {
       }
 
       // Controllers are stable, time to handle targets
-      for (const map of this._controllerInstanceMap.values()) {
-        for (const controller of map.values()) {
-          if (controller.isConnected) {
-            this._reconcileTargets(controller);
+      for (const element of this._connectedElements) {
+        const map = this._controllerInstanceMap.get(element)
+        if (map) {
+          for (const controller of map.values()) {
+            if (controller.isConnected) {
+              this._reconcileTargets(controller);
+            }
           }
         }
       }
@@ -921,9 +930,12 @@ export class Application {
     if (!map) return;
     const names = controllerName ? [controllerName] : [...map.keys()];
     const ary = [];
+
     for (const name of names) {
       const inst = map.get(name);
-      if (!inst || !inst.isConnected) continue;
+      if (!inst || !inst.isConnected) {
+        continue;
+      }
       this._disconnectAllTargets(inst);
       inst.disconnectedCallback?.();
       inst.isConnected = false;
@@ -931,6 +943,7 @@ export class Application {
       ary.push({ controller: inst, name });
     }
 
+    this._syncConnectedElement(element)
     return { map: map, disconnectedControllers: ary };
   }
 
@@ -955,6 +968,29 @@ export class Application {
       this._controllerInstanceMap.delete(element);
     }
   }
+  /**
+  * Keep the element-level index in sync with controller-level state.
+  * An element is "connected" if at least one of its controllers is connected.
+  * @param {Element} el
+  */
+  _syncConnectedElement(el) {
+    const map = this._controllerInstanceMap.get(el);
+    let anyConnected = false;
+    if (map) {
+      for (const inst of map.values()) {
+        if (inst.isConnected) {
+          anyConnected = true;
+          break;
+        }
+      }
+    }
+
+    if (anyConnected) {
+      this._connectedElements.add(el);
+    } else {
+      this._connectedElements.delete(el);
+    }
+  }
 
   /**
    * @param {Element} element
@@ -976,6 +1012,7 @@ export class Application {
    */
   _createControllerInstance(controllerName, el) {
     let map = this._controllerInstanceMap.get(el);
+
     if (!map) {
       map = new Map();
       this._controllerInstanceMap.set(el, map);
@@ -989,7 +1026,7 @@ export class Application {
       }
       inst = new Constructor({
         element: /** @type {HTMLElement} */ (el),
-        application: this,
+        application: /** @type {Application} */ (this),
         controllerName,
       });
       inst.initialize();
@@ -1000,6 +1037,8 @@ export class Application {
       inst.isConnected = true;
       inst.connectedCallback?.();
     }
+
+    this._syncConnectedElement(el)
   }
   /** @param {Element} el */
   _reconcileActions(el) {
@@ -1185,8 +1224,8 @@ export class Application {
       if (eventModifier && evt instanceof KeyboardEvent) {
         // Make it false so we have to override it in the loop.
         shouldCallFunction = false;
-        for (const [key, value] of Object.entries(keymapSchema)) {
-          const keyRegex = new RegExp(key, "i");
+        for (const [_, value] of Object.entries(keymapSchema)) {
+          const keyRegex = new RegExp(value);
 
           if (eventModifier.match(keyRegex)) {
             // Now we know they want this key.
@@ -1247,11 +1286,15 @@ export class Application {
       target = globalThis[globalTarget];
 
       if (!target) {
-        throw Error(`${target} does not exist on "globalThis"`);
+        console.log(element)
+        console.error(`"${globalTarget}" does not exist on "globalThis"`);
+        return
       }
 
       if (typeof target.addEventListener !== "function") {
-        throw Error(`${target} does not have an "addEventListener" function`);
+        console.log(element)
+        console.error(`${target} does not have an "addEventListener" function`);
+        return
       }
     }
 
@@ -1611,5 +1654,60 @@ export class Application {
       this._controllerIds.set(controller, id);
     }
     return id;
+  }
+}
+
+/**
+ * @template {WeakKey} K
+ * @template V
+ */
+class ClearableWeakMap {
+  #wm;
+
+  /**
+   * @param {Array<[K, V]>} [entries]
+   */
+  constructor(entries) {
+    /**
+     * @type {WeakMap<K, V>}
+     */
+    this.#wm = new WeakMap(entries);
+  }
+
+  clear() {
+    this.#wm = new WeakMap();
+  }
+
+  /**
+   * @param {K} key
+   */
+  delete(key) {
+    return this.#wm.delete(key);
+  }
+
+
+  /**
+   * @param {K} key
+   */
+  get(key) {
+    return this.#wm.get(key);
+  }
+
+
+  /**
+   * @param {K} key
+   */
+  has(key) {
+    return this.#wm.has(key);
+  }
+
+
+  /**
+   * @param {K} key
+   * @param {V} value
+   */
+  set(key, value) {
+    this.#wm.set(key, value);
+    return this;
   }
 }

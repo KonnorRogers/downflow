@@ -14,7 +14,10 @@ export class Controller {
    */
   static controllerName;
 
-  static __finalized__ = false;
+  /**
+   * @type {undefined | boolean}
+   */
+  static __finalized__;
 
   /**
    * @param {object} options
@@ -25,7 +28,7 @@ export class Controller {
   constructor({ element, application, controllerName }) {
     const ctor = /** @type {typeof Controller} */ (this.constructor);
     // use Object.hasOwn() to not mess with subclasses.
-    if (Object.hasOwn(ctor, "__finalized__")) {
+    if (!Object.hasOwn(ctor, "__finalized__") || !ctor.__finalized__) {
       ctor.__finalized__ = true;
       ctor.targets.forEach((targetName) => {
         // Make sure target calls are accessible in the constructor.

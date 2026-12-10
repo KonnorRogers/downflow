@@ -258,5 +258,142 @@ test("Should not abandon the whole walk on errors", async () => {
   await aTimeout(0)
 
   assert.equal(document.querySelector("#two").textContent, "bar")
-
 })
+
+test("Should clean up controllers when the element is removed", async () => {
+  const container = await fixture(html`
+    <div>
+      <div flow-controller="example"></div>
+    </div>
+  `);
+
+  const application = start({ rootElement: container });
+
+  application.register(
+    class Example extends Controller {
+      static controllerName = "example";
+    }
+  );
+  await aTimeout(0)
+  assert.equal(application._connectedElements.size, 1)
+
+  container.innerHTML = ""
+  await aTimeout(0)
+  assert.equal(application._connectedElements.size, 0)
+})
+
+test("Should keep the element connected when only one of its controllers is removed", async () => {
+  const calls = [];
+
+  const container = await fixture(html`
+    <div>
+      <div id="target" flow-controller="a b"></div>
+    </div>
+  `);
+
+  const application = start({ rootElement: container });
+
+  application.register(
+    class A extends Controller {
+      static controllerName = "a";
+      connectedCallback() { calls.push("a:connected"); }
+      disconnectedCallback() { calls.push("a:disconnected"); }
+    }
+  );
+  application.register(
+    class B extends Controller {
+      static controllerName = "b";
+      connectedCallback() { calls.push("b:connected"); }
+      disconnectedCallback() { calls.push("b:disconnected"); }
+    }
+  );
+  await aTimeout(0);
+
+  const el = container.querySelector("#target");
+  const a = application.getController(el, "a");
+
+  assert.equal(application._connectedElements.size, 1);
+  assert.deepEqual(calls.sort(), ["a:connected", "b:connected"]);
+  calls.length = 0;
+
+  // Remove only "b".
+  el.setAttribute("flow-controller", "a");
+  await aTimeout(0);
+
+  // "b" is destroyed, "a" is untouched.
+  assert.deepEqual(calls, ["b:disconnected"]);
+  assert.equal(application.getController(el, "b"), undefined);
+  assert.equal(application.getController(el, "a"), a);
+  assert.equal(a.isConnected, true);
+
+  // The element is still connected because "a" still is.
+  assert.equal(application._connectedElements.size, 1);
+
+  // Now remove "a" too.
+  el.removeAttribute("flow-controller");
+  await aTimeout(0);
+
+  assert.deepEqual(calls, ["b:disconnected", "a:disconnected"]);
+  assert.equal(application.getController(el, "a"), undefined);
+  assert.equal(application._connectedElements.size, 0);
+});
+
+test("Should disconnect but keep the controller when the element is removed, and reconnect on re-append", async () => {
+  const calls = [];
+
+  const container = await fixture(html`
+    <div>
+      <div id="target" flow-controller="example"></div>
+    </div>
+  `);
+
+  const application = start({ rootElement: container });
+
+  application.register(
+    class Example extends Controller {
+      static controllerName = "example";
+      connectedCallback() { calls.push("connected"); }
+      disconnectedCallback() { calls.push("disconnected"); }
+    }
+  );
+  await aTimeout(0);
+
+  const el = container.querySelector("#target");
+  const inst = application.getController(el, "example");
+  assert.deepEqual(calls, ["connected"]);
+
+  el.remove();
+  await aTimeout(0);
+  assert.deepEqual(calls, ["connected", "disconnected"]);
+  assert.equal(application._connectedElements.size, 0);
+  assert.equal(application.getController(el, "example"), inst); // instance kept
+
+  container.appendChild(el);
+  await aTimeout(0);
+  assert.deepEqual(calls, ["connected", "disconnected", "connected"]);
+  assert.equal(application.getController(el, "example"), inst); // same instance
+  assert.equal(application._connectedElements.size, 1);
+});
+
+test("Should destroy the controller when the flow-controller attribute is removed", async () => {
+  const container = await fixture(html`
+    <div>
+      <div id="target" flow-controller="example"></div>
+    </div>
+  `);
+
+  const application = start({ rootElement: container });
+  application.register(
+    class Example extends Controller {
+      static controllerName = "example";
+    }
+  );
+  await aTimeout(0);
+
+  const el = container.querySelector("#target");
+  el.removeAttribute("flow-controller");
+  await aTimeout(0);
+
+  assert.equal(application.getController(el, "example"), undefined);
+  assert.equal(application._connectedElements.size, 0);
+});
