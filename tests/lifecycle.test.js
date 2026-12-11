@@ -430,3 +430,92 @@ test("binds to a controller registered after start", async () => {
   assert.equal(container.querySelector("span").textContent, "6");
 
 });
+
+test("Should not disconnect a controller that is moved within the same task", async () => {
+  const application = start();
+  const connectSpy = Sinon.spy();
+  const disconnectSpy = Sinon.spy();
+
+  application.register(
+    class extends Controller {
+      static controllerName = "example";
+      connectedCallback() {
+        connectSpy();
+      }
+      disconnectedCallback() {
+        disconnectSpy();
+      }
+    },
+  );
+
+  const el = await fixture(html`
+    <div>
+      <div id="a"><div flow-controller="example"></div></div>
+      <div id="b"></div>
+    </div>
+  `);
+
+  Sinon.assert.calledOnce(connectSpy);
+
+  // Remove + insert in the same task produces both a removal and an addition record.
+  el.querySelector("#b").append(el.querySelector("[flow-controller]"));
+  await aTimeout(1);
+
+  Sinon.assert.calledOnce(connectSpy);
+  Sinon.assert.notCalled(disconnectSpy);
+});
+
+test("Should disconnect controllers in a removed subtree, even when a sibling is untouched", async () => {
+  const application = start();
+  const disconnectSpy = Sinon.spy();
+
+  application.register(
+    class extends Controller {
+      static controllerName = "example";
+      disconnectedCallback() {
+        disconnectSpy(this.element.id);
+      }
+    },
+  );
+
+  const el = await fixture(html`
+    <div>
+      <section>
+        <div><div id="nested" flow-controller="example"></div></div>
+      </section>
+      <div id="sibling" flow-controller="example"></div>
+    </div>
+  `);
+
+  el.querySelector("section").remove();
+  await aTimeout(1);
+
+  Sinon.assert.calledOnceWithExactly(disconnectSpy, "nested");
+});
+
+test("Should re-resolve descendant bindings when a controller is added to an ancestor", async () => {
+  const application = start();
+  application.context = { label: "app" };
+
+  application.register(
+    class extends Controller {
+      static controllerName = "example";
+      initialize() {
+        this.context = { label: "controller" };
+      }
+    },
+  );
+
+  const el = await fixture(html`
+    <div>
+      <div><span flow-text="example#label"></span></div>
+    </div>
+  `);
+
+  const span = el.querySelector("span");
+  assert.equal(span.textContent, "");
+
+  el.setAttribute("flow-controller", "example");
+  await aTimeout(1);
+  assert.equal(span.textContent, "controller");
+});
