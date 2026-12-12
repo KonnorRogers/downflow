@@ -450,3 +450,117 @@ test("It should not count nested targets when using multiple controllers", async
   // Should not fire any disconnects despite a controller being removed
   assert.equal(itemTargetDisconnectedSpy.callCount, 5);
 });
+
+test("Should move a target between controllers when a nested controller is added and removed", async () => {
+  const application = start();
+  const events = [];
+
+  application.register(
+    class extends Controller {
+      static controllerName = "list";
+      static targets = ["item"];
+      itemTargetConnected(el) {
+        events.push(["connect", this.element.id, el.id]);
+      }
+      itemTargetDisconnected(el) {
+        events.push(["disconnect", this.element.id, el.id]);
+      }
+    },
+  );
+
+  const el = await fixture(html`
+    <div id="outer" flow-controller="list">
+      <div id="inner">
+        <div id="item" flow-target="list.item"></div>
+      </div>
+    </div>
+  `);
+
+  assert.deepEqual(events, [["connect", "outer", "item"]]);
+  events.length = 0;
+
+  const inner = el.querySelector("#inner");
+  inner.setAttribute("flow-controller", "list");
+  await aTimeout(1);
+  assert.deepEqual(events, [
+    ["disconnect", "outer", "item"],
+    ["connect", "inner", "item"],
+  ]);
+  events.length = 0;
+
+  inner.removeAttribute("flow-controller");
+  await aTimeout(1);
+  assert.deepEqual(events, [
+    ["disconnect", "inner", "item"],
+    ["connect", "outer", "item"],
+  ]);
+});
+
+test("Should move a target between controllers in a single task", async () => {
+  const application = start();
+  const events = [];
+
+  application.register(
+    class extends Controller {
+      static controllerName = "list";
+      static targets = ["item"];
+      itemTargetConnected(el) {
+        events.push(["connect", this.element.id, el.id]);
+      }
+      itemTargetDisconnected(el) {
+        events.push(["disconnect", this.element.id, el.id]);
+      }
+    },
+  );
+
+  const el = await fixture(html`
+    <div>
+      <div id="a" flow-controller="list">
+        <div id="item" flow-target="list.item"></div>
+      </div>
+      <div id="b" flow-controller="list"></div>
+    </div>
+  `);
+
+  events.length = 0;
+  el.querySelector("#b").append(el.querySelector("#item"));
+  await aTimeout(1);
+
+  assert.deepEqual(events, [
+    ["disconnect", "a", "item"],
+    ["connect", "b", "item"],
+  ]);
+  assert.equal(
+    application.getController(el.querySelector("#b"), "list").itemTargets
+      .length,
+    1,
+  );
+});
+
+test("Should disconnect targets when they are removed with their subtree", async () => {
+  const application = start();
+  const disconnectSpy = Sinon.spy();
+
+  application.register(
+    class extends Controller {
+      static controllerName = "list";
+      static targets = ["item"];
+      itemTargetDisconnected(el) {
+        disconnectSpy(el.id);
+      }
+    },
+  );
+
+  const el = await fixture(html`
+    <div flow-controller="list">
+      <section>
+        <div id="one" flow-target="list.item"></div>
+      </section>
+      <div id="two" flow-target="list.item"></div>
+    </div>
+  `);
+
+  el.querySelector("section").remove();
+  await aTimeout(1);
+  Sinon.assert.calledOnceWithExactly(disconnectSpy, "one");
+});

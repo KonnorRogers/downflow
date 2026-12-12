@@ -11,6 +11,7 @@ export { Controller };
  * @property {string} name
  * @property {(el: Element) => any} run
  * @property {(attributeName: string) => boolean} match
+ * @property {(el: Element) => string[]} [references]  Binding keys this effect reads.
  */
 
 /**
@@ -30,6 +31,34 @@ function dig(obj, ...args) {
     current = current[key];
   }
   return current;
+}
+
+/**
+ * @typedef {Object} BindingInfo
+ * @property {string | null | undefined} context  The closest `flow-context` string.
+ * @property {Map<string, Controller | null | undefined>} controllers  Closest controller for each referenced name.
+ * @property {EffectPlugin[]} effects  The effect plugins whose attributes are on the element.
+ */
+
+const CACHE_LIMIT = 2000;
+
+/**
+ * Memoizes `compute()` under `key`. Clears the map if it grows past
+ * CACHE_LIMIT so pages that generate unique strings can't leak.
+ * @template V
+ * @param {Map<string, V>} map
+ * @param {string} key
+ * @param {() => V} compute
+ * @returns {V}
+ */
+function cached(map, key, compute) {
+  let value = map.get(key);
+  if (value === undefined) {
+    if (map.size >= CACHE_LIMIT) map.clear();
+    value = compute();
+    map.set(key, value);
+  }
+  return value;
 }
 
 /**
@@ -76,7 +105,7 @@ export class Application {
 
     if (!(options.rootElement instanceof Element)) {
       throw new Error(
-        `The rootElement must an Element. Was given ${options.rootElement}`,
+        `The rootElement must be an Element or ShadowRoot. Was given ${options.rootElement}`,
       );
     }
 
@@ -93,9 +122,9 @@ export class Application {
      */
 
     /**
-     * @type {WeakMap<Controller, number>}
+     * @type {ClearableWeakMap<Controller, number>}
      */
-    this._controllerIds = new WeakMap();
+    this._controllerIds = new ClearableWeakMap();
 
     /** @type {number} */
     this._controllerSequentialId = 0;
@@ -116,16 +145,28 @@ export class Application {
     this._actionListenerMap = new Map();
 
     /**
-     * A Map of all controller instances attached to a particular element
-     * @type {Map<Element, Map<string, Controller>>}
+     * A WeakMap of all controller instances attached to a particular element
+     * @type {ClearableWeakMap<Element, Map<string, Controller>>}
      */
-    this._controllerInstanceMap = new Map();
+    this._controllerInstanceMap = new ClearableWeakMap();
+
+    /**
+     * A Set of all elements with connected controllers.
+     * @type {Set<Element>}
+     */
+    this._connectedElements = new Set();
 
     /**
      * A Map to track if a target has connected or not for a particular controller.
-     * @type {Map<Controller, Map<string, Set<Element>>>}
+     * @type {ClearableWeakMap<Controller, Map<string, Set<Element>>>}
      */
-    this._targetConnectionMap = new Map();
+    this._targetConnectionMap = new ClearableWeakMap();
+
+    /**
+     * Reverse of `_targetConnectionMap`: which controllers each target element is connected to.
+     * @type {Map<Element, Set<Controller>>}
+     */
+    this._targetOwners = new Map();
 
     /**
      * last-seen text|attr|prop signature
@@ -143,19 +184,69 @@ export class Application {
     this._pauseCount = 0;
 
     /**
-     * The attribute to use for finding a controller. Defaults to "flow-controller".
+     * Mutation records waiting for the next microtask to be processed.
+     * @type {MutationRecord[]}
+     */
+    this._pendingRecords = [];
+
+    /** @type {boolean} */
+    this._reconcileQueued = false;
+
+    /**
+     * Parse results keyed by the raw attribute string. Attribute values repeat
+     * a lot across a page (every row of a list), so parse each one once.
+     */
+    /** @type {Map<string, { key: string, filters: string[] }>} */
+    this._textBindingCache = new Map();
+    /** @type {Map<string, { negatives: number, contextString: string | null, keys: string[] }>} */
+    this._referenceCache = new Map();
+    /** @type {Map<string, Array<import("../internal/action-parser.js").ParsedAction>>} */
+    this._actionCache = new Map();
+
+    /**
+     * What a bound element's context resolved to the last time its bindings
+     * were reconciled. Lets effects skip the ancestor walks on every run.
+     * Valid until the element is next reconciled (or loses its bindings).
+     * @type {Map<Element, BindingInfo>}
+     */
+    this._bindingInfo = new Map();
+
+    /** The attribute to use for finding a context. Defaults to "flow-context". */
+    this.contextAttribute = "flow-context";
+
+    /** The attribute to use for finding a 2way binding. Defaults to "flow-bind". */
+    this.bindAttribute = "flow-bind";
+
+    /** The attribute to use for finding a controller. Defaults to "flow-controller". */
+    this.controllerAttribute = "flow-controller"
+
+    /**
      * @type {(node: Element) => string | null | undefined}
      */
     this.getControllerBinding = (node) => {
-      return node.getAttribute?.("flow-controller");
+      return node.getAttribute?.(this.controllerAttribute);
     };
 
     /**
-     * The attribute to use for finding a controller. Defaults to "flow-target".
-     * @type {(node: Element) => string[] | null | undefined}
+     * The attribute to use for finding a target within a controller. Defaults to "flow-target".
+     */
+    this.targetAttribute = "flow-target"
+
+    /**
+     * The attribute to use for writing `textContent`. Defaults to "flow-text".
+     */
+    this.textAttribute = "flow-text"
+
+    /**
+     * The attribute to use for finding actions. Defaults to "flow-action".
+     */
+    this.actionAttribute = "flow-action"
+
+    /**
+     * @type {(node: Element) => string | string[] | null | undefined}
      */
     this.getTargetBinding = (node) => {
-      return node.getAttribute?.(`flow-target`)?.split(/\s+/);
+      return node.getAttribute?.(this.targetAttribute);
     };
 
     /**
@@ -163,7 +254,7 @@ export class Application {
      * @type {(node: Element) => string | null | undefined}
      */
     this.getTextBinding = (node) => {
-      return node.getAttribute?.("flow-text");
+      return node.getAttribute?.(this.textAttribute);
     };
 
     /**
@@ -178,38 +269,28 @@ export class Application {
         return null;
       }
 
-      /**
-       * @type {string[]}
-       */
-      const filters = [];
-      let key = binding.trim();
-      binding.split("|").forEach((str, index) => {
-        if (index === 0) {
-          key = str.trim();
-        } else {
-          filters.push(str);
-        }
+      const { key, filters } = cached(this._textBindingCache, binding, () => {
+        const [first, ...rest] = binding.split("|");
+        return { key: first.trim(), filters: rest.map((str) => str.trim()) };
       });
 
       let value = this.resolveValue(el, key);
-      filters.forEach((key) => {
+      for (const filter of filters) {
         // @ts-expect-error
-        const callback = this.filters[key.trim()];
+        const callback = this.filters[filter];
         if (typeof callback === "function") {
           value = callback(value);
-          return;
         }
-      });
+      }
 
       return value == null ? "" : String(value);
     };
 
     /**
-     * The attribute to use for finding actions. Defaults to "flow-action".
      * @type {(node: Element) => string | null | undefined}
      */
     this.getActionBinding = (node) => {
-      return node.getAttribute?.("flow-action");
+      return node.getAttribute?.(this.actionAttribute);
     };
 
     /**
@@ -217,22 +298,32 @@ export class Application {
      * @type {(node: Element) => null | undefined | string}
      */
     this.getContextBinding = (node) => {
-      return node.getAttribute?.("flow-context");
+      return node.getAttribute?.(this.contextAttribute);
     };
+
+    /**
+     * The attribute for binding an attribute! (how fun is that!). Defaults to "flow-attr"
+     */
+    this.attributeBindingAttribute = "flow-attr"
 
     /**
      * @type {(node: Element) => null | undefined | string}
      */
     this.getAttributeBinding = (node) => {
-      return node.getAttribute?.("flow-attr");
+      return node.getAttribute?.(this.attributeBindingAttribute);
     };
+
+    /**
+     * The attribute for binding an attribute! (how fun is that!). Defaults to "flow-attr"
+     */
+    this.propertyBindingAttribute = "flow-prop"
 
     /**
      * The attribute to use for binding properties. Defaults to "flow-prop".
      * @type {(node: Element) => null | undefined | string}
      */
     this.getPropertyBinding = (node) => {
-      return node.getAttribute?.("flow-prop");
+      return node.getAttribute?.(this.propertyBindingAttribute);
     };
 
     this.modifierSchema = /** @const */ {
@@ -258,8 +349,8 @@ export class Application {
       end: `End`,
       page_up: `PageUp`,
       page_down: `PageDown`,
-      [`[a-z]`]: /[a-z]/,
-      [`[0-9]`]: /[0-9]/,
+      [`[a-z]`]: /^[a-z]$/,
+      [`[0-9]`]: /^[0-9]$/,
     };
 
     /**
@@ -338,6 +429,7 @@ export class Application {
      */
     this.filters = {};
 
+    const self = this
     /**
      * @type {EffectPlugin[]}
      */
@@ -346,21 +438,33 @@ export class Application {
         name: "__downflow__text",
         run: (el) => this._effectText(el),
         match(attributeName) {
-          return Boolean(attributeName.match(/flow-text/));
+          return attributeName.includes(self.textAttribute);
+        },
+        references: (el) => {
+          const b = this.getTextBinding(el);
+          return b ? [b.split("|")[0].trim()] : [];
         },
       },
       {
         name: "__downflow__properties",
-        run: (el) => this._effectProperties(el),
+        run: (el) => self._effectProperties(el),
         match(attributeName) {
-          return Boolean(attributeName.match(/flow-prop/));
+          return attributeName.includes(self.propertyBindingAttribute);
+        },
+        references: (el) => {
+          const key = self.getPropertyBinding(el)?.split(":")[1];
+          return key ? [key] : [];
         },
       },
       {
         name: "__downflow__attributes",
         run: (el) => this._effectAttributes(el),
         match(attributeName) {
-          return Boolean(attributeName.match(/flow-attr/));
+          return attributeName.includes(self.attributeBindingAttribute);
+        },
+        references: (el) => {
+          const key = this.getAttributeBinding(el)?.split(":")[1];
+          return key ? [key] : [];
         },
       },
     ];
@@ -371,6 +475,9 @@ export class Application {
    * @param {Element} el
    */
   updateBindingsForElement(el) {
+    // Most elements have no attributes downflow cares about; skip the parsing.
+    if (!el.hasAttributes()) return;
+
     const bindings = this.parseBindings(el);
 
     bindings.forEach((binding) => {
@@ -420,19 +527,30 @@ export class Application {
    * @param {() => void} fn
    */
   flushChanges(fn) {
-    if (this._pauseCount === 0) {
-      this.observer?.disconnect();
+    const outermost = this._pauseCount === 0;
+
+    if (outermost) {
+      // Anything pending now came from the outside world, not from us.
+      const pending = this.observer?.takeRecords() ?? [];
+      if (pending.length) this.handleMutations(pending);
     }
 
     this._pauseCount++;
-
     try {
       fn();
     } finally {
       this._pauseCount--;
-      if (this._pauseCount === 0 && this.started) {
-        this.observer?.takeRecords(); // drop records our own writes generated
-        this._observe(); // re-attach
+      if (outermost && this.started) {
+        const records = this.observer?.takeRecords() ?? [];
+        // Ignore our own writes (text nodes, `flow-attr` / `flow-prop` output)
+        // to avoid feedback loops, but keep anything structural: inserted or
+        // removed elements, and changes to downflow's own attributes.
+        const structural = records.filter((r) =>
+          r.type === "childList"
+            ? hasElement(r.addedNodes) || hasElement(r.removedNodes)
+            : this._isDownflowAttribute(/** @type {string} */ (r.attributeName)),
+        );
+        if (structural.length) this.handleMutations(structural);
       }
     }
   }
@@ -443,16 +561,25 @@ export class Application {
    * @returns {{controllerName: string, target: string}[]}
    */
   parseTargetBinding(node) {
-    const binding = this.getTargetBinding(node);
+    let binding = this.getTargetBinding(node)
 
-    if (!binding) {
-      return [];
+    if (!binding) { return [] }
+
+    if (!Array.isArray(binding)) {
+      binding = [binding]
+    }
+
+    // TypeScript doesnt recognize infinity.
+    const parsedBinding = binding.map((str) => str.split(/\s+/)).flat(9999)
+
+    if (parsedBinding.length <= 0) {
+      return []
     }
 
     /** @type {{controllerName: string, target: string}[]} */
     const controllers = [];
 
-    binding.forEach((str) => {
+    parsedBinding.forEach((str) => {
       if (str.includes(".")) {
         const parsedStr = str.split(".");
 
@@ -598,60 +725,53 @@ export class Application {
   }
 
   /**
+  * @param {string} key
+  * @returns {{ negatives: number, contextString: string | null, keys: string[] }}
+  */
+  _parseReference(key) {
+    return cached(this._referenceCache, key, () => this._parseReferenceUncached(key));
+  }
+
+  /**
+   * @param {string} key
+   * @returns {{ negatives: number, contextString: string | null, keys: string[] }}
+   */
+  _parseReferenceUncached(key) {
+    let negatives = 0;
+    while (key[negatives] === "!") negatives++;
+    key = key.slice(negatives);
+
+    /** @type {string | null} */
+    let contextString = null;
+
+    const hash = key.indexOf("#");
+    if (hash !== -1) {
+      contextString = key.slice(0, hash);
+      key = key.slice(hash + 1);
+    }
+
+    const keys = key.split(".");
+    if (keys[0] === "$form" || keys[0] === "$context") {
+      contextString = /** @type {string} */ (keys.shift());
+    }
+
+    return { negatives, contextString, keys };
+  }
+
+  /**
    * @param {Element} el
    * @param {string | null} key
    */
   resolveValue(el, key) {
-    if (!key) {
-      return null;
-    }
+    if (!key) return null;
 
-    let negativeLength = 0;
-
-    // Handle cases of things like `!context.foo`
-    if (key.startsWith("!")) {
-      const negatives = key.match(/^\!+/g)?.[0];
-      if (negatives) {
-        negativeLength = negatives.length;
-      }
-    }
-
-    key = key.slice(negativeLength);
-
-    /**
-     * @type {string | null}
-     */
-    let contextString = null;
-
-    if (key.includes("#")) {
-      const splitKeys = key.split(/#/);
-      const controllerName = splitKeys[0];
-      key = splitKeys.slice(1).join("");
-      contextString = controllerName;
-    }
-
-    const keys = key.split(/\./g);
-
-    const firstKey = keys[0];
-
-    if (firstKey === "$form" || firstKey === "$context") {
-      contextString = firstKey;
-      keys.shift();
-    }
-
+    const { negatives, contextString, keys } = this._parseReference(key);
     const context = this.resolveContext(el, contextString);
 
     let value = dig(context, ...keys);
+    if (isRef(value)) value = value.value;
 
-    if (isRef(value)) {
-      value = value.value;
-    }
-
-    // Marshal the negatives
-    for (let i = 0; i < negativeLength; i++) {
-      value = !value;
-    }
-
+    for (let i = 0; i < negatives; i++) value = !value;
     return value;
   }
 
@@ -662,7 +782,7 @@ export class Application {
   start(options = {}) {
     this.abortController = new AbortController();
     this.rootElement =
-      options.rootElement || document.documentElement || this.rootElement;
+      options.rootElement || this.rootElement || document.documentElement;
 
     // move the form listeners here — in the constructor abortController is undefined,
     // so they were never tied to the signal and leaked across stop/start.
@@ -687,10 +807,11 @@ export class Application {
     if (!this.started) return this;
     this.started = false;
     this._reconcileQueued = false;
+    this._pendingRecords = [];
 
     this.observer?.disconnect();
 
-    for (const el of [...this._controllerInstanceMap.keys()]) {
+    for (const el of [...this._connectedElements.keys()]) {
       this._destroyElement(el);
     }
 
@@ -707,7 +828,9 @@ export class Application {
     this._controllerInstanceMap.clear();
     this._actionListenerMap.clear();
     this._targetConnectionMap.clear();
+    this._targetOwners.clear();
     this._bindingSignatures.clear();
+    this._bindingInfo.clear();
     return this;
   }
 
@@ -743,7 +866,7 @@ export class Application {
   }
 
   /**
-   * Finds a map of controllers based on the element and controllerName.
+   * Finds a controller instance based on the element and controllerName.
    * @param {Element} element
    * @param {string} controllerName
    * @return {null | undefined | Controller}
@@ -773,24 +896,150 @@ export class Application {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeOldValue: true,
     });
   }
 
   /**
-   * @param {MutationRecord[]} _mutations
+   * @param {string} name
    */
-  handleMutations(_mutations) {
+  _isDownflowAttribute(name) {
+    return (
+      name.startsWith("flow-") ||
+      name === this.controllerAttribute ||
+      name === this.targetAttribute ||
+      name === this.contextAttribute
+    );
+  }
+
+  /**
+   * Batches mutation records and processes them on the next microtask.
+   * @param {MutationRecord[]} mutations
+   */
+  handleMutations(mutations) {
+    for (const record of mutations) this._pendingRecords.push(record);
+
     if (this._reconcileQueued) return;
     this._reconcileQueued = true;
     queueMicrotask(() => {
       this._reconcileQueued = false;
+      const records = this._pendingRecords;
+      this._pendingRecords = [];
       if (this.started) {
-        this.reconcile();
+        this._processMutations(records);
       }
     });
   }
 
+  /**
+   * Incremental reconcile: only touches the parts of the DOM the records point at,
+   * instead of walking all of `rootElement`.
+   * @param {MutationRecord[]} records
+   */
+  _processMutations(records) {
+    if (records.length === 0) return;
+
+    const root = this.rootElement;
+
+    /** Subtrees that need every element reconciled (inserted nodes, context / controller swaps). @type {Set<Element>} */
+    const subtreeRoots = new Set();
+    /** Single elements to reconcile (attribute changes). @type {Set<Element>} */
+    const elements = new Set();
+    /** Subtrees that were removed and may need tearing down. @type {Set<Element>} */
+    const removedRoots = new Set();
+
+    for (const record of records) {
+      if (record.type === "childList") {
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          subtreeRoots.add(/** @type {Element} */ (node));
+        }
+        for (const node of record.removedNodes) {
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          removedRoots.add(/** @type {Element} */ (node));
+        }
+        continue;
+      }
+
+      if (record.type === "attributes") {
+        const el = /** @type {Element} */ (record.target);
+        const name = /** @type {string} */ (record.attributeName);
+
+        // Controller / context changes affect what every descendant binding
+        // resolves to, and which controller descendant targets belong to.
+        if (name === this.controllerAttribute || name === this.contextAttribute) {
+          subtreeRoots.add(el);
+        } else {
+          elements.add(el);
+        }
+      }
+    }
+
+    this.flushChanges(() => {
+      /** @type {Set<Element>} */
+      const visited = new Set();
+
+      /** @param {Element} el */
+      const visit = (el) => {
+        if (visited.has(el)) return;
+        visited.add(el);
+        this._reconcileElement(el);
+      };
+
+      // Records describe intermediate states; always act on where nodes ended up.
+      for (const subtree of subtreeRoots) {
+        if (root.contains(subtree)) this.walkElements(subtree, visit);
+      }
+
+      for (const el of elements) {
+        if (root.contains(el)) visit(el);
+      }
+
+      for (const subtree of removedRoots) {
+        if (root.contains(subtree)) continue; // moved, not removed.
+        this.walkElements(subtree, (el) => {
+          if (!root.contains(el)) this._teardownElement(el);
+        });
+      }
+
+      // Controllers are stable, time to handle targets. A target's owner can only
+      // change if the target itself, or an ancestor's controller, changed, and
+      // both of those cases put the target in `visited`.
+      for (const el of visited) {
+        this._reconcileTargetElement(el);
+      }
+    });
+  }
+
+  /**
+   * Reconciles controllers, actions and bindings for a single element.
+   * @param {Element} el
+   */
+  _reconcileElement(el) {
+    // Anything cached about this element's ancestors may be stale now; it is
+    // rebuilt by `_reconcileBindings` below.
+    this._bindingInfo.delete(el);
+    this.updateBindingsForElement(el);
+    this._reconcileControllers(el); // desired flow-controller names vs connected
+    this._reconcileActions(el); // desired action sources vs listener map
+    this._reconcileBindings(el); // rebind only if a binding changed
+  }
+
+  /**
+   * Disconnects controllers, removes actions and stops bindings for an element that left the DOM.
+   * Controller instances are kept so a quick re-append reuses them.
+   * @param {Element} el
+   */
+  _teardownElement(el) {
+    if (this._connectedElements.has(el)) this._disconnectElement(el);
+    this._disconnectTargetElement(el);
+    this._removeActionsForElement(el);
+    this._deleteCachedScopes(el);
+  }
+
+  /**
+   * Full reconcile: walks all of `root`. Used on start / register. Mutations go
+   * through the incremental `_processMutations` instead.
+   */
   reconcile(root = this.rootElement) {
     const seen = new Set();
 
@@ -798,16 +1047,13 @@ export class Application {
       // Walk the DOM. Find any changes and upgrade / downgrade accordingly.
       this.walkElements(root, (el) => {
         seen.add(el);
-        this.updateBindingsForElement(el);
-        this._reconcileControllers(el); // desired flow-controller names vs connected
-        this._reconcileActions(el); // desired action sources vs listener map
-        this._reconcileBindings(el); // rebind only if a binding changed
+        this._reconcileElement(el);
       });
 
       // Find detached elements
-      for (const el of [...this._controllerInstanceMap.keys()]) {
+      for (const el of this._connectedElements) {
         if (!seen.has(el)) {
-          // Don't fully delete this controller so we can re-use it.
+          // Don't fully delete this controller so we can re-use it if its rapidly connected / disconnected via moves.
           this._disconnectElement(el);
         }
       }
@@ -825,12 +1071,12 @@ export class Application {
       }
 
       // Controllers are stable, time to handle targets
-      for (const map of this._controllerInstanceMap.values()) {
-        for (const controller of map.values()) {
-          if (controller.isConnected) {
-            this._reconcileTargets(controller);
-          }
-        }
+      for (const el of [...this._targetOwners.keys()]) {
+        if (!seen.has(el)) this._disconnectTargetElement(el);
+      }
+
+      for (const el of seen) {
+        this._reconcileTargetElement(el);
       }
     });
   }
@@ -840,6 +1086,7 @@ export class Application {
    */
   _reconcileControllers(el) {
     const binding = this.getControllerBinding(el);
+    if (!binding && !this._controllerInstanceMap.has(el)) return;
     const desired = new Set(
       binding ? this.parseControllerNamesFromString(binding) : [],
     );
@@ -863,31 +1110,21 @@ export class Application {
   }
 
   /**
+   * Walks from `rootNode` up through its ancestors, stopping at `this.rootElement`.
+   * Return `true` from the callback to stop early.
    * @param {Element | ShadowRoot} rootNode
-   * @param {(node: Element, treeWalker: TreeWalker) => unknown} callback
+   * @param {(node: Element) => unknown} callback
    */
   walkParentElements(rootNode, callback) {
-    // need to set to `this.rootElement`, otherwise we can never walk upwards.
-    const treeWalker = document.createTreeWalker(
-      this.rootElement,
-      NodeFilter.SHOW_ELEMENT,
-    );
+    // Plain `parentElement` hops: this runs for every binding lookup and every
+    // action dispatch, so avoid allocating a TreeWalker each time.
+    let el = /** @type {Element | null} */ (rootNode);
 
-    treeWalker.currentNode = rootNode;
-    /** @type {null | Node} */
-    let node = treeWalker.currentNode;
-
-    while (node) {
-      let el = /** @type {Element} */ (node);
-
-      const retVal = callback(el, treeWalker);
-
+    while (el) {
       // If true, return early so we don't keep walking.
-      if (retVal === true) {
-        return;
-      }
-
-      node = treeWalker.parentNode();
+      if (callback(el) === true) return;
+      if (el === this.rootElement) return;
+      el = el.parentElement;
     }
   }
 
@@ -921,9 +1158,12 @@ export class Application {
     if (!map) return;
     const names = controllerName ? [controllerName] : [...map.keys()];
     const ary = [];
+
     for (const name of names) {
       const inst = map.get(name);
-      if (!inst || !inst.isConnected) continue;
+      if (!inst || !inst.isConnected) {
+        continue;
+      }
       this._disconnectAllTargets(inst);
       inst.disconnectedCallback?.();
       inst.isConnected = false;
@@ -931,6 +1171,7 @@ export class Application {
       ary.push({ controller: inst, name });
     }
 
+    this._syncConnectedElement(element)
     return { map: map, disconnectedControllers: ary };
   }
 
@@ -955,6 +1196,29 @@ export class Application {
       this._controllerInstanceMap.delete(element);
     }
   }
+  /**
+  * Keep the element-level index in sync with controller-level state.
+  * An element is "connected" if at least one of its controllers is connected.
+  * @param {Element} el
+  */
+  _syncConnectedElement(el) {
+    const map = this._controllerInstanceMap.get(el);
+    let anyConnected = false;
+    if (map) {
+      for (const inst of map.values()) {
+        if (inst.isConnected) {
+          anyConnected = true;
+          break;
+        }
+      }
+    }
+
+    if (anyConnected) {
+      this._connectedElements.add(el);
+    } else {
+      this._connectedElements.delete(el);
+    }
+  }
 
   /**
    * @param {Element} element
@@ -976,6 +1240,7 @@ export class Application {
    */
   _createControllerInstance(controllerName, el) {
     let map = this._controllerInstanceMap.get(el);
+
     if (!map) {
       map = new Map();
       this._controllerInstanceMap.set(el, map);
@@ -989,7 +1254,7 @@ export class Application {
       }
       inst = new Constructor({
         element: /** @type {HTMLElement} */ (el),
-        application: this,
+        application: /** @type {Application} */ (this),
         controllerName,
       });
       inst.initialize();
@@ -1000,10 +1265,13 @@ export class Application {
       inst.isConnected = true;
       inst.connectedCallback?.();
     }
+
+    this._syncConnectedElement(el)
   }
   /** @param {Element} el */
   _reconcileActions(el) {
     const attr = this.getActionBinding(el);
+    if (!attr && !this._actionListenerMap.has(el)) return;
     const desired = new Set();
 
     if (attr) {
@@ -1051,42 +1319,14 @@ export class Application {
   targetsForController(controller, targetName) {
     const { element, controllerName } = controller;
 
-    /**
-     * @type {Element[]}
-     */
-    const targets = [];
+    const selector = `[${CSS.escape(this.targetAttribute)}~="${CSS.escape(controllerName)}.${CSS.escape(targetName)}"]`;
 
-    this.walkElements(element, (node) => {
-      // skip ourselves.
-      if (element === node) {
-        return;
-      }
-
-      const parsedBindings = this.parseTargetBinding(node);
-
-      if (parsedBindings.length <= 0) {
-        return;
-      }
-
-      parsedBindings.forEach((binding) => {
-        if (binding.controllerName !== controllerName) {
-          return;
-        }
-        if (binding.target !== targetName) {
-          return;
-        }
-
-        if (
-          this.getClosestParentController(node, controllerName) !== controller
-        ) {
-          return;
-        }
-
-        targets.push(node);
-      });
-    });
-
-    return targets;
+    return Array.from(element.querySelectorAll(selector)).filter(
+      (target) =>
+        target.parentElement?.closest(
+          `[${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"]`,
+        ) === element,
+    );
   }
 
   /**
@@ -1114,6 +1354,16 @@ export class Application {
    * @return {Array<import("../internal/action-parser.js").ParsedAction>}
    */
   _parseActionsFromString(str) {
+    return cached(this._actionCache, str, () =>
+      this._parseActionsFromStringUncached(str),
+    );
+  }
+
+  /**
+   * @param {string} str
+   * @return {Array<import("../internal/action-parser.js").ParsedAction>}
+   */
+  _parseActionsFromStringUncached(str) {
     /** @type {Array<import("../internal/action-parser.js").ParsedAction>} */
     const parsedActions = [];
 
@@ -1185,8 +1435,8 @@ export class Application {
       if (eventModifier && evt instanceof KeyboardEvent) {
         // Make it false so we have to override it in the loop.
         shouldCallFunction = false;
-        for (const [key, value] of Object.entries(keymapSchema)) {
-          const keyRegex = new RegExp(key);
+        for (const [_, value] of Object.entries(keymapSchema)) {
+          const keyRegex = new RegExp(value);
 
           if (eventModifier.match(keyRegex)) {
             // Now we know they want this key.
@@ -1247,11 +1497,15 @@ export class Application {
       target = globalThis[globalTarget];
 
       if (!target) {
-        throw Error(`${target} does not exist on "globalThis"`);
+        console.log(element)
+        console.error(`"${globalTarget}" does not exist on "globalThis"`);
+        return
       }
 
       if (typeof target.addEventListener !== "function") {
-        throw Error(`${target} does not have an "addEventListener" function`);
+        console.log(element)
+        console.error(`${target} does not have an "addEventListener" function`);
+        return
       }
     }
 
@@ -1292,38 +1546,156 @@ export class Application {
     listeners.set(parsedAction.source, { target, eventName, fn, options });
   }
 
-  /** @param {Controller} controller */
+  /**
+   * Re-checks every target of a controller by querying its subtree.
+   * The reconcile paths use the cheaper per-element `_reconcileTargetElement`.
+   * @param {Controller} controller
+   */
   _reconcileTargets(controller) {
     const Ctor = /** @type {typeof Controller} */ (controller.constructor);
 
-    let byName = this._targetConnectionMap.get(controller);
-    if (!byName) {
-      byName = new Map();
-      this._targetConnectionMap.set(controller, byName);
-    }
-
     Ctor.targets.forEach((targetName) => {
-      let connected = byName.get(targetName);
-      if (!connected) {
-        connected = new Set();
-        byName.set(targetName, connected);
-      }
-
       const desired = new Set(
         this.targetsForController(controller, targetName),
       );
 
       for (const el of desired) {
-        if (connected.has(el)) continue;
-        connected.add(el);
-        this._fireTargetConnected(controller, targetName, el);
+        this._connectTarget(controller, targetName, el);
       }
-      for (const el of connected) {
+      const connected = this._targetConnectionMap.get(controller)?.get(targetName);
+      for (const el of [...(connected ?? [])]) {
         if (desired.has(el)) continue;
-        connected.delete(el);
-        this._fireTargetDisconnected(controller, targetName, el);
+        this._disconnectTarget(controller, targetName, el);
       }
     });
+  }
+
+  /**
+   * Works out which controllers `el` should currently be a target of, and
+   * connects / disconnects the difference.
+   * A target belongs to the closest ancestor with a matching controller, as
+   * long as that controller is connected and declares the target name.
+   * @param {Element} el
+   */
+  _reconcileTargetElement(el) {
+    const owners = this._targetOwners.get(el);
+    const binding = this.parseTargetBinding(el);
+    if (!binding && !owners) return;
+
+    /** @type {Map<Controller, Set<string>>} */
+    const desired = new Map();
+
+    for (const obj of binding) {
+      const { controllerName, target: targetName } = obj;
+      if (!controllerName || !targetName) { continue; }
+
+      const ownerEl = el.parentElement?.closest(
+        `[${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"]`,
+      );
+      if (!ownerEl) continue;
+
+      const controller = this.getController(ownerEl, controllerName);
+      if (!controller?.isConnected) continue;
+
+      const Ctor = /** @type {typeof Controller} */ (controller.constructor);
+      if (!Ctor.targets.includes(targetName)) continue;
+
+      let names = desired.get(controller);
+      if (!names) desired.set(controller, (names = new Set()));
+      names.add(targetName);
+    }
+
+    if (owners) {
+      for (const controller of [...owners]) {
+        const byName = this._targetConnectionMap.get(controller);
+        if (!byName) continue;
+        for (const [targetName, set] of byName) {
+          if (!set.has(el)) continue;
+          if (desired.get(controller)?.has(targetName)) continue;
+          this._disconnectTarget(controller, targetName, el);
+        }
+      }
+    }
+
+    for (const [controller, names] of desired) {
+      for (const targetName of names) {
+        this._connectTarget(controller, targetName, el);
+      }
+    }
+  }
+
+  /**
+   * Disconnects `el` from every controller it is currently a target of.
+   * @param {Element} el
+   */
+  _disconnectTargetElement(el) {
+    const owners = this._targetOwners.get(el);
+    if (!owners) return;
+    for (const controller of [...owners]) {
+      const byName = this._targetConnectionMap.get(controller);
+      if (!byName) continue;
+      for (const [targetName, set] of byName) {
+        if (set.has(el)) this._disconnectTarget(controller, targetName, el);
+      }
+    }
+    this._targetOwners.delete(el);
+  }
+
+  /**
+   * Idempotent. Records the connection both ways and fires `[name]TargetConnected`.
+   * @param {Controller} controller
+   * @param {string} targetName
+   * @param {Element} el
+   */
+  _connectTarget(controller, targetName, el) {
+    let byName = this._targetConnectionMap.get(controller);
+    if (!byName) {
+      byName = new Map();
+      this._targetConnectionMap.set(controller, byName);
+    }
+    let set = byName.get(targetName);
+    if (!set) {
+      set = new Set();
+      byName.set(targetName, set);
+    }
+    if (set.has(el)) return;
+    set.add(el);
+
+    let owners = this._targetOwners.get(el);
+    if (!owners) {
+      owners = new Set();
+      this._targetOwners.set(el, owners);
+    }
+    owners.add(controller);
+
+    this._fireTargetConnected(controller, targetName, el);
+  }
+
+  /**
+   * Idempotent. Removes the connection both ways and fires `[name]TargetDisconnected`.
+   * @param {Controller} controller
+   * @param {string} targetName
+   * @param {Element} el
+   */
+  _disconnectTarget(controller, targetName, el) {
+    const byName = this._targetConnectionMap.get(controller);
+    const set = byName?.get(targetName);
+    if (!byName || !set?.delete(el)) return;
+
+    let stillOwned = false;
+    for (const other of byName.values()) {
+      if (other.has(el)) {
+        stillOwned = true;
+        break;
+      }
+    }
+    if (!stillOwned) {
+      const owners = this._targetOwners.get(el);
+      owners?.delete(controller);
+      if (owners?.size === 0) this._targetOwners.delete(el);
+    }
+
+    this._fireTargetDisconnected(controller, targetName, el);
   }
 
   /**
@@ -1355,10 +1727,9 @@ export class Application {
     const byName = this._targetConnectionMap.get(controller);
     if (!byName) return;
     for (const [targetName, set] of byName) {
-      for (const target of set) {
-        this._fireTargetDisconnected(controller, targetName, target);
+      for (const target of [...set]) {
+        this._disconnectTarget(controller, targetName, target);
       }
-      set.clear();
     }
   }
 
@@ -1372,14 +1743,14 @@ export class Application {
   }
 
   /**
+   * One effect per plugin, so a change only re-runs the bindings that read it.
    * @param {Element} el
+   * @param {EffectPlugin[]} [effects] - Defaults to every registered effect.
    */
-  _runEffects(el) {
-    this._runEffect(() => {
-      this._effects.forEach((effect) => {
-        effect.run(el);
-      });
-    });
+  _runEffects(el, effects = this._effects) {
+    for (const plugin of effects) {
+      this._runEffect(() => plugin.run(el));
+    }
   }
 
   /**
@@ -1408,10 +1779,11 @@ export class Application {
     if (!attributeText) return;
     const [attr, key] = attributeText.split(":");
     const value = this.resolveValue(el, key);
-    if (value == null) {
-      el.removeAttribute(attr);
-      return;
+    if (value == null || value === false || value === true) {
+      el.toggleAttribute(attr, Boolean(value));
+      return
     }
+
     el.setAttribute(attr, String(value));
   }
 
@@ -1420,47 +1792,36 @@ export class Application {
    * @param {string | null | undefined} [contextStr]
    */
   resolveContext(el, contextStr) {
-    let context =
-      /** @type {Controller["context"] | Application["context"]} */ (
-        this.context
-      );
-
-    const keywords = ["$form", "$context"];
+    // Resolved while reconciling this element's bindings; saves two ancestor
+    // walks per effect run. Only *which* controller is cached: `.context` is
+    // still read here so effects keep tracking it reactively.
+    const info = this._bindingInfo.get(el);
 
     if (!contextStr) {
-      contextStr = this.getClosestContextString(el);
+      contextStr = info ? info.context : this.getClosestContextString(el);
     }
 
-    if (contextStr && !keywords.includes(contextStr)) {
-      let controllerName = contextStr;
-
-      if (!controllerName) {
-        return null;
-      }
-
-      const controller = this.getClosestController(el, controllerName);
-
-      if (!controller) {
-        return null;
-      }
-
-      context = controller.context;
+    if (!contextStr || contextStr === "$context") {
+      return /** @type {Application["context"]} */ (this.context);
     }
 
-    if (contextStr === "$form") {
-      const formAttr = el.getAttribute("form");
-      const rootNode = /** @type {Element} */ (el.getRootNode() || document);
-      const form = /** @type {HTMLFormElement | null} */ (
-        formAttr
-          ? rootNode.querySelector(`form#${formAttr}`)
-          : el.closest("form")
-      );
+    if (contextStr !== "$form") {
+      const controller = info?.controllers.has(contextStr)
+        ? info.controllers.get(contextStr)
+        : this.getClosestController(el, contextStr);
 
-      if (form) {
-        return this._stateForForm(form);
-      }
-    } else {
-      return context;
+      return controller ? controller.context : null;
+    }
+
+    // `$form`
+    const formAttr = el.getAttribute("form");
+    const rootNode = /** @type {Element} */ (el.getRootNode() || document);
+    const form = /** @type {HTMLFormElement | null} */ (
+      formAttr ? rootNode.querySelector(`form#${formAttr}`) : el.closest("form")
+    );
+
+    if (form) {
+      return this._stateForForm(form);
     }
   }
 
@@ -1498,88 +1859,117 @@ export class Application {
      */
     const bindings = [];
 
-    const str = el.getAttribute("flow-bind");
+    const str = el.getAttribute(this.bindAttribute);
 
     if (str) {
       const [property, contextString] = str.split(":");
       bindings.push({ property, contextString });
     }
 
-    // Now we parse the attributes array.
-    [...el.attributes].forEach((attr) => {
-      if (attr.name.startsWith("flow-bind:")) {
+    // Now we parse the attributes array. `getAttributeNames()` avoids
+    // allocating an Attr per attribute, which adds up on big pages.
+    for (const name of el.getAttributeNames()) {
+      if (name.startsWith(`${this.bindAttribute}:`)) {
         // This covers `flow-bind:foo="$context"` for example.
-        const [_, property] = attr.name.split(":");
-        const contextString = attr.value;
+        const [_, property] = name.split(":");
+        const contextString = el.getAttribute(name);
         bindings.push({ property, contextString });
       }
-    });
+    }
 
     return bindings;
   }
 
   /**
+   * Describes everything an element's bindings depend on (its binding
+   * attributes, closest context, and the identity of every controller they
+   * read from) as a string, so we can cheaply tell when they need rebuilding.
    * @param {Element} el
+   * @returns {null | { signature: string, info: BindingInfo }}
    */
   _generateSignature(el) {
+    if (!el.hasAttributes()) return null;
+
     let signature = "";
-    // not sure if this is the best way to "diff" an element, but this allows custom plugins.
-    for (const attr of el.attributes) {
+    /** @type {Set<string>} */
+    const referenced = new Set();
+    /** @type {Set<EffectPlugin>} */
+    const matched = new Set();
+
+    for (const name of el.getAttributeNames()) {
       for (const effect of this._effects) {
-        if (effect.match(attr.name)) {
-          if (signature.length > 0) {
-            signature += ">> ";
+        if (effect.match(name)) {
+          if (signature.length > 0) signature += ">> ";
+          signature += name + ">> " + el.getAttribute(name);
+          matched.add(effect);
+
+          for (const key of effect.references?.(el) ?? []) {
+            const { contextString } = this._parseReference(key);
+            if (contextString) referenced.add(contextString);
           }
-          signature += attr.name + ">> " + attr.value;
           break;
         }
       }
     }
 
-    if (signature.length === 0) {
-      return null;
+    if (signature.length === 0) return null;
+
+    const context = this.getClosestContextString(el);
+    // Include the context itself: switching between "", `$context` and `$form`
+    // changes what the bindings read without changing any controller.
+    signature += `>> context:${context ?? ""}`;
+    if (context) referenced.add(context);
+
+    /** @type {Map<string, Controller | null | undefined>} */
+    const controllers = new Map();
+    for (const name of referenced) {
+      if (name === "$form" || name === "$context") continue;
+      const controller = this.getClosestController(el, name);
+      controllers.set(name, controller);
+      signature += `>> controller:${name} >> ${
+        controller ? this._idForController(controller) : "none"
+      }`;
     }
 
-    const context = this.getClosestContextString(el) ?? "";
-
-    // resolve the controller *instance* the string points at in case the underlying controller changes.
-    // keywords ($form/$context) don't resolve to a controller, so they stay as a blank stirng.
-    let controllerId = "";
-    if (context && context !== "$form" && context !== "$context") {
-      const controller = this.getClosestController(el, context);
-      if (controller) {
-        controllerId = this._idForController(controller).toString();
-        if (controllerId) {
-          signature = signature + `>> controller >> ${controllerId}`;
-        }
-      }
-    }
-
-    return signature;
+    return {
+      signature,
+      info: {
+        context,
+        controllers,
+        // Keep registration order so effects run in the same order as before.
+        effects: this._effects.filter((effect) => matched.has(effect)),
+      },
+    };
   }
 
   /** @param {Element} el */
   _reconcileBindings(el) {
-    const signature = this._generateSignature(el);
+    const result = this._generateSignature(el);
 
-    if (!signature) {
-      this._deleteCachedScopes(el);
+    if (!result) {
+      if (this._bindingSignatures.has(el)) this._deleteCachedScopes(el);
       return;
     }
+
+    const { signature, info } = result;
 
     /**
      * Copy it all into a single string for diff porpoises.
      */
     if (this._bindingSignatures.get(el) === signature) {
+      this._bindingInfo.set(el, info);
       return;
     }
 
     this._deleteCachedScopes(el); // stop the old scope. This doesn't remove anything, this allows us to create a new effect scope to be able to listen for changes.
 
+    // Set before the effects run: their first run uses it too.
+    this._bindingInfo.set(el, info);
+
     const scope = effectScope();
     this.flushChanges(() => {
       scope.run(() => {
-        this._runEffects(el);
+        this._runEffects(el, info.effects);
       });
     });
     this._bindingScopes.set(el, scope);
@@ -1597,6 +1987,7 @@ export class Application {
       this._bindingScopes.delete(el);
     }
     this._bindingSignatures.delete(el);
+    this._bindingInfo.delete(el);
   }
 
   /**
@@ -1610,5 +2001,70 @@ export class Application {
       this._controllerIds.set(controller, id);
     }
     return id;
+  }
+}
+
+/**
+ * @param {NodeList} nodes
+ */
+function hasElement(nodes) {
+  for (const node of nodes) {
+    if (node.nodeType === Node.ELEMENT_NODE) return true;
+  }
+  return false;
+}
+
+/**
+ * @template {WeakKey} K
+ * @template V
+ */
+class ClearableWeakMap {
+  #wm;
+
+  /**
+   * @param {Array<[K, V]>} [entries]
+   */
+  constructor(entries) {
+    /**
+     * @type {WeakMap<K, V>}
+     */
+    this.#wm = new WeakMap(entries);
+  }
+
+  clear() {
+    this.#wm = new WeakMap();
+  }
+
+  /**
+   * @param {K} key
+   */
+  delete(key) {
+    return this.#wm.delete(key);
+  }
+
+
+  /**
+   * @param {K} key
+   */
+  get(key) {
+    return this.#wm.get(key);
+  }
+
+
+  /**
+   * @param {K} key
+   */
+  has(key) {
+    return this.#wm.has(key);
+  }
+
+
+  /**
+   * @param {K} key
+   * @param {V} value
+   */
+  set(key, value) {
+    this.#wm.set(key, value);
+    return this;
   }
 }

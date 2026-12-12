@@ -86,3 +86,60 @@ test("Should properly handle busting using $context", async () => {
   assert.equal(form.querySelector("input").value, "foo");
   assert.equal(form.querySelector("span").textContent, "BIZZY");
 });
+
+test("Should rebind when an ancestor switches from $form to the application context", async () => {
+  const application = start();
+  application.context = { foo: "app" };
+
+  const form = await fixture(
+    html`<form flow-context="$form">
+      <input name="foo" value="form" />
+      <span flow-text="foo"></span>
+    </form>`,
+  );
+
+  const span = form.querySelector("span");
+  assert.equal(span.textContent, "form");
+
+  form.removeAttribute("flow-context");
+  await aTimeout(1);
+  assert.equal(span.textContent, "app");
+});
+
+test("Should keep tracking the application context when it is replaced", async () => {
+  const application = start();
+  application.context = { foo: "one" };
+
+  const span = await fixture(html`<span flow-text="foo"></span>`);
+  assert.equal(span.textContent, "one");
+
+  application.context = { foo: "two" };
+  await aTimeout(1);
+  assert.equal(span.textContent, "two");
+});
+
+test("Should keep tracking a controller context when it is replaced", async () => {
+  const application = start();
+
+  application.register(
+    class extends Controller {
+      initialize() {
+        this.context = { foo: "one" };
+      }
+    },
+    "example",
+  );
+
+  const el = await fixture(
+    html`<div flow-controller="example">
+      <span flow-text="example#foo"></span>
+    </div>`,
+  );
+
+  const span = el.querySelector("span");
+  assert.equal(span.textContent, "one");
+
+  application.getController(el, "example").context = { foo: "two" };
+  await aTimeout(1);
+  assert.equal(span.textContent, "two");
+});
