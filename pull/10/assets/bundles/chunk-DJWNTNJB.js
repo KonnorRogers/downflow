@@ -1967,16 +1967,19 @@ var Application = class {
     this._actionCache = /* @__PURE__ */ new Map();
     this._bindingInfo = /* @__PURE__ */ new Map();
     this.contextAttribute = "flow-context";
+    this.bindAttribute = "flow-bind";
     this.controllerAttribute = "flow-controller";
     this.getControllerBinding = (node) => {
       return node.getAttribute?.(this.controllerAttribute);
     };
     this.targetAttribute = "flow-target";
+    this.textAttribute = "flow-text";
+    this.actionAttribute = "flow-action";
     this.getTargetBinding = (node) => {
-      return node.getAttribute?.(this.targetAttribute)?.split(/\s+/);
+      return node.getAttribute?.(this.targetAttribute);
     };
     this.getTextBinding = (node) => {
-      return node.getAttribute?.("flow-text");
+      return node.getAttribute?.(this.textAttribute);
     };
     this.parseTextBinding = (el) => {
       const binding = this.getTextBinding(el);
@@ -1997,16 +2000,18 @@ var Application = class {
       return value == null ? "" : String(value);
     };
     this.getActionBinding = (node) => {
-      return node.getAttribute?.("flow-action");
+      return node.getAttribute?.(this.actionAttribute);
     };
     this.getContextBinding = (node) => {
       return node.getAttribute?.(this.contextAttribute);
     };
+    this.attributeBindingAttribute = "flow-attr";
     this.getAttributeBinding = (node) => {
-      return node.getAttribute?.("flow-attr");
+      return node.getAttribute?.(this.attributeBindingAttribute);
     };
+    this.propertyBindingAttribute = "flow-prop";
     this.getPropertyBinding = (node) => {
-      return node.getAttribute?.("flow-prop");
+      return node.getAttribute?.(this.propertyBindingAttribute);
     };
     this.modifierSchema = /** @const */
     {
@@ -2098,12 +2103,13 @@ var Application = class {
       this.updateBindingsForElement(target);
     };
     this.filters = {};
+    const self2 = this;
     this._effects = [
       {
         name: "__downflow__text",
         run: (el) => this._effectText(el),
         match(attributeName) {
-          return attributeName.includes("flow-text");
+          return attributeName.includes(self2.textAttribute);
         },
         references: (el) => {
           const b = this.getTextBinding(el);
@@ -2112,12 +2118,12 @@ var Application = class {
       },
       {
         name: "__downflow__properties",
-        run: (el) => this._effectProperties(el),
+        run: (el) => self2._effectProperties(el),
         match(attributeName) {
-          return attributeName.includes("flow-prop");
+          return attributeName.includes(self2.propertyBindingAttribute);
         },
         references: (el) => {
-          const key = this.getPropertyBinding(el)?.split(":")[1];
+          const key = self2.getPropertyBinding(el)?.split(":")[1];
           return key ? [key] : [];
         }
       },
@@ -2125,7 +2131,7 @@ var Application = class {
         name: "__downflow__attributes",
         run: (el) => this._effectAttributes(el),
         match(attributeName) {
-          return attributeName.includes("flow-attr");
+          return attributeName.includes(self2.attributeBindingAttribute);
         },
         references: (el) => {
           const key = this.getAttributeBinding(el)?.split(":")[1];
@@ -2203,12 +2209,19 @@ var Application = class {
    * @returns {{controllerName: string, target: string}[]}
    */
   parseTargetBinding(node) {
-    const binding = this.getTargetBinding(node);
+    let binding = this.getTargetBinding(node);
     if (!binding) {
       return [];
     }
+    if (!Array.isArray(binding)) {
+      binding = [binding];
+    }
+    const parsedBinding = binding.map((str) => str.split(/\s+/)).flat(9999);
+    if (parsedBinding.length <= 0) {
+      return [];
+    }
     const controllers = [];
-    binding.forEach((str) => {
+    parsedBinding.forEach((str) => {
       if (str.includes(".")) {
         const parsedStr = str.split(".");
         if (parsedStr[0] && parsedStr[1]) {
@@ -3032,12 +3045,14 @@ var Application = class {
    */
   _reconcileTargetElement(el) {
     const owners = this._targetOwners.get(el);
-    const binding = this.getTargetBinding(el);
+    const binding = this.parseTargetBinding(el);
     if (!binding && !owners) return;
     const desired = /* @__PURE__ */ new Map();
-    for (const str of binding ?? []) {
-      const [controllerName, targetName, ...rest] = str.split(".");
-      if (!controllerName || !targetName || rest.length) continue;
+    for (const obj of binding) {
+      const { controllerName, target: targetName } = obj;
+      if (!controllerName || !targetName) {
+        continue;
+      }
       const ownerEl = el.parentElement?.closest(
         `[${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"]`
       );
@@ -3266,13 +3281,13 @@ var Application = class {
    */
   parseBindings(el) {
     const bindings = [];
-    const str = el.getAttribute("flow-bind");
+    const str = el.getAttribute(this.bindAttribute);
     if (str) {
       const [property, contextString] = str.split(":");
       bindings.push({ property, contextString });
     }
     for (const name of el.getAttributeNames()) {
-      if (name.startsWith("flow-bind:")) {
+      if (name.startsWith(`${this.bindAttribute}:`)) {
         const [_, property] = name.split(":");
         const contextString = el.getAttribute(name);
         bindings.push({ property, contextString });
@@ -3280,9 +3295,6 @@ var Application = class {
     }
     return bindings;
   }
-  /**
-   * @param {Element} el
-   */
   /**
    * Describes everything an element's bindings depend on (its binding
    * attributes, closest context, and the identity of every controller they
@@ -3446,4 +3458,4 @@ export {
   * @license MIT
   **)
 */
-//# sourceMappingURL=chunk-2ADHZIFX.js.map
+//# sourceMappingURL=chunk-DJWNTNJB.js.map
