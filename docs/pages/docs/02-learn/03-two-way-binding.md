@@ -4,7 +4,7 @@
 <input flow-bind="name">
 ```
 
-Every keystroke writes to `application.context.name`.
+Every keystroke writes to `application.state.name`.
 
 ## Show it somewhere
 
@@ -34,7 +34,7 @@ Use a dotted path and downflow creates the objects in between as needed.
 <input flow-bind="address.city">
 ```
 
-Writes to `application.context.address.city`, creating `application.context.address` first if it isn't there yet.
+Writes to `application.state.address.city`, creating `application.state.address` first if it isn't there yet.
 
 ## The attribute form
 
@@ -65,7 +65,7 @@ Add `:$app`, `:$form`, or `*<controller_name>` after the key to send a binding s
 
 ```html
 <div flow-controller="settings" flow-scope="*settings">
-  <!-- still goes to settings' context -->
+  <!-- still goes to settings' state -->
   <input flow-bind="theme">
   <!-- opts out, writes to application.state.theme instead -->
   <input flow-bind="theme:$app">

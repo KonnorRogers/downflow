@@ -106,7 +106,7 @@ test("Should rebind when an ancestor switches from $form to the application stat
   assert.equal(span.textContent, "app");
 });
 
-test("Should keep tracking the application context when it is replaced", async () => {
+test("Should keep tracking the application state when it is replaced", async () => {
   const application = start();
   application.state = { foo: "one" };
 

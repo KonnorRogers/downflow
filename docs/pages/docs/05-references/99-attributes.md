@@ -17,7 +17,7 @@ Sets an element's `textContent`.
 <script type="module">
     import { Application } from "downflow"
     const application = Appliation.start()
-    application.context = {
+    application.state = {
         name: "Moto"
     }
     application.filters = {
@@ -75,7 +75,7 @@ By default, `flow-text`, `flow-attr`, and `flow-prop` read from `application.sta
 
 - `$form`: the closest `<form>` ancestor, or a form referenced by a `form="id"` attribute. See [Forms]({{ "/docs/learn/forms/" | url }}).
 - `$app`: `application.state`, no matter what.
-- `*<controller_name>` where the closest ancestor with that name in its `flow-controller` attribute, reading that controller's own `context`.
+- `*<controller_name>` where the closest ancestor with that name in its `flow-controller` attribute, reading that controller's own `state`.
 
 `flow-scope` is inherited. Set it once on a parent and every `flow-text`, `flow-attr`, and `flow-prop` underneath uses it, until something closer overrides it.
 
@@ -88,7 +88,7 @@ By default, `flow-text`, `flow-attr`, and `flow-prop` read from `application.sta
 </div>
 ```
 
-### Breaking out of the current context
+### Breaking out of the current state
 
 Sometimes you want one binding to ignore the `flow-scope` around it. Prefix the key instead of changing the attribute:
 
@@ -127,7 +127,7 @@ Registers a target for a registered controller.
 </div>
 ```
 
-Calls `doThing()` on the nearest context.
+Calls `doThing()` on the nearest state.
 
 ```html
 <div flow-action="click->foo#doThing">

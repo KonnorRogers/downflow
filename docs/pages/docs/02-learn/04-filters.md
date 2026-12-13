@@ -31,13 +31,13 @@ Type into the input and the paragraph shows `Hello <name>`, or `Hello stranger` 
 
 ## Filters are for flow-text
 
-`flow-attr` and `flow-prop` don't run filters. If you need a computed attribute or property, put a getter on your context instead. It will still be reactive just like any other property, as long as it is reading from another reactive property in the context.
+`flow-attr` and `flow-prop` don't run filters. If you need a computed attribute or property, put a getter on your state instead. It will still be reactive just like any other property, as long as it is reading from another reactive property in the state.
 
 ```js
-application.context = {
+application.state = {
   name: "",
   get displayName() {
-    return `Hello ${application.context.name || "stranger"}`;
+    return `Hello ${application.state.name || "stranger"}`;
   },
 };
 ```
