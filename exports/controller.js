@@ -76,7 +76,7 @@ export class Controller {
      */
     this.isConnected = false;
 
-    this._contextRef = ref({});
+    this._stateRef = ref({});
 
     /**
      * Controller level filters in case you don't want to pollute the main `application`.
@@ -85,17 +85,17 @@ export class Controller {
     // this.filters = {}
   }
 
-  get context() {
-    return this._contextRef.value;
+  get state() {
+    return this._stateRef.value;
   }
 
-  set context(obj) {
+  set state(obj) {
     if (isRef(obj)) {
-      this._contextRef.value = obj.value;
+      this._stateRef.value = obj.value;
       return;
     }
 
-    this._contextRef.value = obj;
+    this._stateRef.value = obj;
   }
 
   /**

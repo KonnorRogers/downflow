@@ -251,7 +251,7 @@ test("Should not abandon the whole walk on errors", async () => {
 
   const application = start({ rootElement: container });
 
-  application.context = {
+  application.state = {
     foo: "bar"
   }
 
@@ -402,7 +402,7 @@ test("binds to a controller registered after start", async () => {
   const container = await fixture(html`
     <div>
       <div flow-controller="counter">
-        <span flow-text="counter#count"></span>
+        <span flow-text="*counter.count"></span>
       </div>
     </div>
   `);
@@ -413,7 +413,7 @@ test("binds to a controller registered after start", async () => {
       static controllerName = "counter";
       constructor (...args) {
         super(...args)
-        this.context = {
+        this.state = {
           count: 5
         }
       }
@@ -425,7 +425,7 @@ test("binds to a controller registered after start", async () => {
 
   const controller = application.getController(container.querySelector("div[flow-controller]"), "counter")
 
-  controller.context.count = 6
+  controller.state.count = 6
   await aTimeout(0);
   assert.equal(container.querySelector("span").textContent, "6");
 
@@ -495,20 +495,20 @@ test("Should disconnect controllers in a removed subtree, even when a sibling is
 
 test("Should re-resolve descendant bindings when a controller is added to an ancestor", async () => {
   const application = start();
-  application.context = { label: "app" };
+  application.state = { label: "app" };
 
   application.register(
     class extends Controller {
       static controllerName = "example";
       initialize() {
-        this.context = { label: "controller" };
+        this.state = { label: "controller" };
       }
     },
   );
 
   const el = await fixture(html`
     <div>
-      <div><span flow-text="example#label"></span></div>
+      <div><span flow-text="*example.label"></span></div>
     </div>
   `);
 

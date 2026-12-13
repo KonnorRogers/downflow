@@ -6,12 +6,12 @@ import { start } from "./test-helpers.js";
 
 test("Should properly handle swapping of scopes", async () => {
   const application = start();
-  application.context = { email: "bar" };
+  application.state = { email: "bar" };
 
   application.register(
     class extends Controller {
       initialize() {
-        this.context = { email: "foo" };
+        this.state = { email: "foo" };
       }
     },
     "foo",
@@ -19,23 +19,23 @@ test("Should properly handle swapping of scopes", async () => {
 
   const el = await fixture(
     html`<div flow-controller="foo">
-      <span flow-context="foo" flow-text="email"></span>
+      <span flow-scope="*foo" flow-text="email"></span>
     </div>`,
   );
 
   assert.equal(el.querySelector("span").textContent, "foo");
   // We change the scope.
-  el.querySelector("span").removeAttribute("flow-context");
+  el.querySelector("span").removeAttribute("flow-scope");
   await aTimeout(1);
   assert.equal(el.querySelector("span").textContent, "bar");
 });
 
-test("Should properly handle form scopes", async () => {
+test("Should properly handle form states", async () => {
   const application = start();
   const form = await fixture(
     html`<form>
       <input name="foo" />
-      <span flow-context="$form" flow-text="foo"></span>
+      <span flow-scope="$form" flow-text="foo"></span>
     </form>`,
   );
 
@@ -49,7 +49,7 @@ test("Should properly handle form scopes", async () => {
 });
 
 test("Should properly handle form scopes in the value", async () => {
-  const application = start();
+  start();
   const form = await fixture(
     html`<form>
       <input name="foo" />
@@ -66,15 +66,15 @@ test("Should properly handle form scopes in the value", async () => {
   assert.equal(form.querySelector("span").textContent, "foo");
 });
 
-test("Should properly handle busting using $context", async () => {
+test("Should properly handle busting using $scope", async () => {
   const application = start();
-  application.context = {
+  application.state = {
     foo: "BIZZY",
   };
   const form = await fixture(
     html`<form>
       <input name="foo" />
-      <span flow-context="$form" flow-text="$context.foo"></span>
+      <span flow-scope="$form" flow-text="$app.foo"></span>
     </form>`,
   );
 
@@ -87,12 +87,12 @@ test("Should properly handle busting using $context", async () => {
   assert.equal(form.querySelector("span").textContent, "BIZZY");
 });
 
-test("Should rebind when an ancestor switches from $form to the application context", async () => {
+test("Should rebind when an ancestor switches from $form to the application state", async () => {
   const application = start();
-  application.context = { foo: "app" };
+  application.state = { foo: "app" };
 
   const form = await fixture(
-    html`<form flow-context="$form">
+    html`<form flow-scope="$form">
       <input name="foo" value="form" />
       <span flow-text="foo"></span>
     </form>`,
@@ -101,19 +101,19 @@ test("Should rebind when an ancestor switches from $form to the application cont
   const span = form.querySelector("span");
   assert.equal(span.textContent, "form");
 
-  form.removeAttribute("flow-context");
+  form.removeAttribute("flow-scope");
   await aTimeout(1);
   assert.equal(span.textContent, "app");
 });
 
 test("Should keep tracking the application context when it is replaced", async () => {
   const application = start();
-  application.context = { foo: "one" };
+  application.state = { foo: "one" };
 
   const span = await fixture(html`<span flow-text="foo"></span>`);
   assert.equal(span.textContent, "one");
 
-  application.context = { foo: "two" };
+  application.state = { foo: "two" };
   await aTimeout(1);
   assert.equal(span.textContent, "two");
 });
@@ -124,7 +124,7 @@ test("Should keep tracking a controller context when it is replaced", async () =
   application.register(
     class extends Controller {
       initialize() {
-        this.context = { foo: "one" };
+        this.state = { foo: "one" };
       }
     },
     "example",
@@ -132,14 +132,14 @@ test("Should keep tracking a controller context when it is replaced", async () =
 
   const el = await fixture(
     html`<div flow-controller="example">
-      <span flow-text="example#foo"></span>
+      <span flow-text="*example.foo"></span>
     </div>`,
   );
 
   const span = el.querySelector("span");
   assert.equal(span.textContent, "one");
 
-  application.getController(el, "example").context = { foo: "two" };
+  application.getController(el, "example").state = { foo: "two" };
   await aTimeout(1);
   assert.equal(span.textContent, "two");
 });

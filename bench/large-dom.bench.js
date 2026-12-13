@@ -15,7 +15,7 @@ class RowController extends Controller {
   static targets = ["label"];
 
   initialize() {
-    this.context = { label: "row", name: "" };
+    this.state = { label: "row", name: "" };
   }
 
   select() {}
@@ -29,9 +29,9 @@ class ListController extends Controller {
 /** @param {number} i */
 function rowHTML(i) {
   return `<div flow-controller="row" flow-target="list.row" class="row">
-    <span flow-target="row.label" flow-context="row" flow-text="label"></span>
-    <span flow-text="$context.title"></span>
-    <input flow-context="row" flow-bind="name">
+    <span flow-target="row.label" flow-scope="$row" flow-text="label"></span>
+    <span flow-text="$scope.title"></span>
+    <input flow-scope="row" flow-bind="name">
     <button flow-action="click->row#select">select</button>
     <span class="plain">${i}</span>
   </div>`;
@@ -128,7 +128,7 @@ suite("large DOM", () => {
   suiteSetup(async () => {
     container = buildPage();
     app = new Application();
-    app.context = { title: "title" };
+    app.state = { title: "title" };
     app.register(RowController);
     app.register(ListController);
 
@@ -184,21 +184,21 @@ suite("large DOM", () => {
     await nextTask();
   });
 
-  test("update a controller's context (reactive effect)", async () => {
+  test("update a controller's state (reactive effect)", async () => {
     const row = /** @type {HTMLElement} */ (container.querySelector(".row"));
     const controller = app.getController(row, "row");
     let i = 0;
-    await measure("reactive context update", () => {
+    await measure("reactive state update", () => {
       // @ts-expect-error
-      controller.context.label = `label ${i++}`;
+      controller.state.label = `label ${i++}`;
     });
   });
 
-  test("update the application context (1 key, bound in every row)", async () => {
+  test("update the application scope (1 key, bound in every row)", async () => {
     let i = 0;
-    await measure("app context update (1000 bindings)", () => {
+    await measure("app state update (1000 bindings)", () => {
       // @ts-expect-error
-      app.context.title = `title ${i++}`;
+      app.state.title = `title ${i++}`;
     });
   });
 

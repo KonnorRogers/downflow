@@ -35,7 +35,7 @@ function dig(obj, ...args) {
 
 /**
  * @typedef {Object} BindingInfo
- * @property {string | null | undefined} context  The closest `flow-context` string.
+ * @property {string | null | undefined} scope  The closest `flow-scope` string.
  * @property {Map<string, Controller | null | undefined>} controllers  Closest controller for each referenced name.
  * @property {EffectPlugin[]} effects  The effect plugins whose attributes are on the element.
  */
@@ -198,21 +198,21 @@ export class Application {
      */
     /** @type {Map<string, { key: string, filters: string[] }>} */
     this._textBindingCache = new Map();
-    /** @type {Map<string, { negatives: number, contextString: string | null, keys: string[] }>} */
+    /** @type {Map<string, { negatives: number, scopeString: string | null, keys: string[] }>} */
     this._referenceCache = new Map();
     /** @type {Map<string, Array<import("../internal/action-parser.js").ParsedAction>>} */
     this._actionCache = new Map();
 
     /**
-     * What a bound element's context resolved to the last time its bindings
+     * What a bound element's scope resolved to the last time its bindings
      * were reconciled. Lets effects skip the ancestor walks on every run.
      * Valid until the element is next reconciled (or loses its bindings).
      * @type {Map<Element, BindingInfo>}
      */
     this._bindingInfo = new Map();
 
-    /** The attribute to use for finding a context. Defaults to "flow-context". */
-    this.contextAttribute = "flow-context";
+    /** The attribute to use for finding a scope. Defaults to "flow-scope". */
+    this.scopeAttribute = "flow-scope";
 
     /** The attribute to use for finding a 2way binding. Defaults to "flow-bind". */
     this.bindAttribute = "flow-bind";
@@ -294,11 +294,11 @@ export class Application {
     };
 
     /**
-     * The attribute to use for finding contexts. contexts are the "data" you're trying to read. Defaults to "flow-context".
+     * The attribute to use for finding scopes. scopes are the "data" you're trying to read. Defaults to "flow-scope".
      * @type {(node: Element) => null | undefined | string}
      */
-    this.getContextBinding = (node) => {
-      return node.getAttribute?.(this.contextAttribute);
+    this.getScopeBinding = (node) => {
+      return node.getAttribute?.(this.scopeAttribute);
     };
 
     /**
@@ -392,7 +392,7 @@ export class Application {
       },
     };
 
-    this._contextRef = ref({});
+    this._stateRef = ref({});
 
     this.forms = document.forms;
 
@@ -413,7 +413,7 @@ export class Application {
     /**
      * @param {Event} e
      */
-    this.eventUpdateContext = (e) => {
+    this.eventUpdateScope = (e) => {
       // this is a lie, but its just for type checking satisfaction.
       const target = /** @type {HTMLInputElement | null} */ (e.target);
 
@@ -481,10 +481,10 @@ export class Application {
     const bindings = this.parseBindings(el);
 
     bindings.forEach((binding) => {
-      const context = this.resolveContext(el, binding.contextString);
+      const scope = this.resolveScope(el, binding.scopeString);
       const keys = binding.property.split(".");
       const finalKey = keys.pop();
-      const obj = dig_p(context, ...keys);
+      const obj = dig_p(scope, ...keys);
 
       if (finalKey && obj) {
         // @ts-expect-error
@@ -509,17 +509,17 @@ export class Application {
     this._stateForForm(form)[name] = this._readFormControl(el); // reactive WRITE
   }
 
-  get context() {
-    return this._contextRef.value;
+  get state() {
+    return this._stateRef.value;
   }
 
-  set context(ctx) {
+  set state(ctx) {
     if (isRef(ctx)) {
-      this._contextRef.value = ctx.value;
+      this._stateRef.value = ctx.value;
       return;
     }
 
-    this._contextRef.value = ctx;
+    this._stateRef.value = ctx;
   }
 
   /**
@@ -704,29 +704,29 @@ export class Application {
   }
 
   /**
-   * Search upwards from current node to find closest context for a given name.
+   * Search upwards from current node to find closest scope for a given name.
    * @param {Element} root
    * @returns {string | undefined | null}
    */
-  getClosestContextString(root) {
+  getClosestScopeString(root) {
     /** @type {string | null | undefined} */
-    let contextString = null;
+    let scopeString = null;
 
     this.walkParentElements(root, (el) => {
-      contextString = this.getContextBinding(el);
+      scopeString = this.getScopeBinding(el);
 
-      if (contextString) {
+      if (scopeString) {
         // end the walk early.
         return true;
       }
     });
 
-    return contextString;
+    return scopeString;
   }
 
   /**
   * @param {string} key
-  * @returns {{ negatives: number, contextString: string | null, keys: string[] }}
+  * @returns {{ negatives: number, scopeString: string | null, keys: string[] }}
   */
   _parseReference(key) {
     return cached(this._referenceCache, key, () => this._parseReferenceUncached(key));
@@ -734,28 +734,19 @@ export class Application {
 
   /**
    * @param {string} key
-   * @returns {{ negatives: number, contextString: string | null, keys: string[] }}
+   * @returns {{ negatives: number, scopeString: string | null, keys: string[] }}
    */
   _parseReferenceUncached(key) {
     let negatives = 0;
     while (key[negatives] === "!") negatives++;
-    key = key.slice(negatives);
 
-    /** @type {string | null} */
-    let contextString = null;
-
-    const hash = key.indexOf("#");
-    if (hash !== -1) {
-      contextString = key.slice(0, hash);
-      key = key.slice(hash + 1);
+    const keys = key.slice(negatives).split(".");
+    let scopeString = null;
+    if (keys[0].startsWith("*") || keys[0] === "$app" || keys[0] === "$form") {
+      scopeString = keys.shift() || null;
     }
 
-    const keys = key.split(".");
-    if (keys[0] === "$form" || keys[0] === "$context") {
-      contextString = /** @type {string} */ (keys.shift());
-    }
-
-    return { negatives, contextString, keys };
+    return { negatives, scopeString, keys };
   }
 
   /**
@@ -765,10 +756,10 @@ export class Application {
   resolveValue(el, key) {
     if (!key) return null;
 
-    const { negatives, contextString, keys } = this._parseReference(key);
-    const context = this.resolveContext(el, contextString);
+    const { negatives, scopeString, keys } = this._parseReference(key);
+    const scope = this.resolveScope(el, scopeString);
 
-    let value = dig(context, ...keys);
+    let value = dig(scope, ...keys);
     if (isRef(value)) value = value.value;
 
     for (let i = 0; i < negatives; i++) value = !value;
@@ -787,7 +778,7 @@ export class Application {
     // move the form listeners here — in the constructor abortController is undefined,
     // so they were never tied to the signal and leaked across stop/start.
     this.formEvents.forEach((evt) => {
-      this.rootElement.addEventListener(evt, this.eventUpdateContext, {
+      this.rootElement.addEventListener(evt, this.eventUpdateScope, {
         signal: this.abortController?.signal,
       });
     });
@@ -907,7 +898,7 @@ export class Application {
       name.startsWith("flow-") ||
       name === this.controllerAttribute ||
       name === this.targetAttribute ||
-      name === this.contextAttribute
+      name === this.scopeAttribute
     );
   }
 
@@ -940,7 +931,7 @@ export class Application {
 
     const root = this.rootElement;
 
-    /** Subtrees that need every element reconciled (inserted nodes, context / controller swaps). @type {Set<Element>} */
+    /** Subtrees that need every element reconciled (inserted nodes, scope / controller swaps). @type {Set<Element>} */
     const subtreeRoots = new Set();
     /** Single elements to reconcile (attribute changes). @type {Set<Element>} */
     const elements = new Set();
@@ -964,9 +955,9 @@ export class Application {
         const el = /** @type {Element} */ (record.target);
         const name = /** @type {string} */ (record.attributeName);
 
-        // Controller / context changes affect what every descendant binding
+        // Controller / scope changes affect what every descendant binding
         // resolves to, and which controller descendant targets belong to.
-        if (name === this.controllerAttribute || name === this.contextAttribute) {
+        if (name === this.controllerAttribute || name === this.scopeAttribute) {
           subtreeRoots.add(el);
         } else {
           elements.add(el);
@@ -1428,7 +1419,7 @@ export class Application {
         // The controller may not always be at the element level. We need to search for its closest parent controller, we use closest on the target *IN CASE* the controller is defined on the current element.
         controller = self.getClosestController(element, controllerName);
       } else {
-        controller = self.resolveContext(element);
+        controller = self.resolveScope(element);
       }
 
       // This will need to check the keymapSchema to see if it should fire.
@@ -1470,7 +1461,7 @@ export class Application {
         // controller function may contain `.`, so dig for the keys.
         if (controller) {
           let keys = controllerFunction.split(".");
-          let context = controller;
+          let scope = controller;
 
           let fnString = controllerFunction;
 
@@ -1478,14 +1469,14 @@ export class Application {
             // @ts-expect-error
             fnString = keys.pop();
 
-            context = dig(controller, ...keys);
+            scope = dig(controller, ...keys);
           }
 
           if (
-            typeof context === "object" &&
-            typeof context[fnString] === "function"
+            typeof scope === "object" &&
+            typeof scope[fnString] === "function"
           ) {
-            context[fnString].call(controller, evt);
+            scope[fnString].call(controller, evt);
           }
         }
       }
@@ -1789,28 +1780,35 @@ export class Application {
 
   /**
    * @param {Element} el
-   * @param {string | null | undefined} [contextStr]
+   * @param {string | null | undefined} [scopeStr]
    */
-  resolveContext(el, contextStr) {
+  resolveScope(el, scopeStr) {
     // Resolved while reconciling this element's bindings; saves two ancestor
-    // walks per effect run. Only *which* controller is cached: `.context` is
+    // walks per effect run. Only *which* controller is cached: `.scope` is
     // still read here so effects keep tracking it reactively.
     const info = this._bindingInfo.get(el);
 
-    if (!contextStr) {
-      contextStr = info ? info.context : this.getClosestContextString(el);
+    if (!scopeStr) {
+      scopeStr = info ? info.scope : this.getClosestScopeString(el);
     }
 
-    if (!contextStr || contextStr === "$context") {
-      return /** @type {Application["context"]} */ (this.context);
+    if (!scopeStr || scopeStr === "$app") {
+      return /** @type {Application["state"]} */ (this.state);
     }
 
-    if (contextStr !== "$form") {
-      const controller = info?.controllers.has(contextStr)
-        ? info.controllers.get(contextStr)
-        : this.getClosestController(el, contextStr);
+    if (scopeStr !== "$form" && scopeStr.startsWith("*")) {
+      scopeStr = scopeStr.slice(1)
 
-      return controller ? controller.context : null;
+      const controller = info?.controllers.has(scopeStr)
+        ? info.controllers.get(scopeStr)
+        : this.getClosestController(el, scopeStr);
+
+      return controller ? controller.state : null;
+    }
+
+    if (scopeStr !== "$form") {
+      console.warn(`downflow: unknown scope "${scopeStr}"`, el);
+      return null;
     }
 
     // `$form`
@@ -1845,44 +1843,26 @@ export class Application {
   parseBindings(el) {
     // There are a few ways to define bindings. We can do
     // - `flow-bind="name"`
-    // - `flow-bind:name`
-    // - `flow-bind:name="my-controller"
-    // - `flow-bind:name="$context"
-    // - `flow-bind="name:$context"`
-    // - `flow-bind="myName:my-controller"`
+    // - `flow-bind="*my-controller.name"
+    // - `flow-bind="$app.name"
+    // - `flow-bind="$app.name"`
     // So we need to be sure we support all the above syntaxes.
-
     // Start with `flow-bind` attribute. I don't *think* we need to support multiple instances? if we ever do, we can add a `;` delimiter.
+  const str = el.getAttribute(this.bindAttribute)?.trim();
+  if (!str) return [];
 
-    /**
-     * @type {{contextString: string | null | undefined, property: string}[]}
-     */
-    const bindings = [];
-
-    const str = el.getAttribute(this.bindAttribute);
-
-    if (str) {
-      const [property, contextString] = str.split(":");
-      bindings.push({ property, contextString });
-    }
-
-    // Now we parse the attributes array. `getAttributeNames()` avoids
-    // allocating an Attr per attribute, which adds up on big pages.
-    for (const name of el.getAttributeNames()) {
-      if (name.startsWith(`${this.bindAttribute}:`)) {
-        // This covers `flow-bind:foo="$context"` for example.
-        const [_, property] = name.split(":");
-        const contextString = el.getAttribute(name);
-        bindings.push({ property, contextString });
-      }
-    }
-
-    return bindings;
+  const { negatives, scopeString, keys } = this._parseReference(str);
+  if (negatives || str.includes("|") || scopeString === "$form" || keys.length === 0) {
+    console.error(`"${str}" is not a supported binding`);
+    return [];
   }
+
+  return [{ scopeString, property: keys.join(".") }];
+}
 
   /**
    * Describes everything an element's bindings depend on (its binding
-   * attributes, closest context, and the identity of every controller they
+   * attributes, closest scope, and the identity of every controller they
    * read from) as a string, so we can cheaply tell when they need rebuilding.
    * @param {Element} el
    * @returns {null | { signature: string, info: BindingInfo }}
@@ -1904,8 +1884,8 @@ export class Application {
           matched.add(effect);
 
           for (const key of effect.references?.(el) ?? []) {
-            const { contextString } = this._parseReference(key);
-            if (contextString) referenced.add(contextString);
+            const { scopeString } = this._parseReference(key);
+            if (scopeString) referenced.add(scopeString);
           }
           break;
         }
@@ -1914,16 +1894,21 @@ export class Application {
 
     if (signature.length === 0) return null;
 
-    const context = this.getClosestContextString(el);
-    // Include the context itself: switching between "", `$context` and `$form`
+    const scope = this.getClosestScopeString(el);
+    // Include the scope itself: switching between "", `$app` and `$form`
     // changes what the bindings read without changing any controller.
-    signature += `>> context:${context ?? ""}`;
-    if (context) referenced.add(context);
+    signature += `>> scope:${scope ?? ""}`;
+    if (scope) referenced.add(scope);
 
     /** @type {Map<string, Controller | null | undefined>} */
     const controllers = new Map();
-    for (const name of referenced) {
-      if (name === "$form" || name === "$context") continue;
+    for (let name of referenced) {
+      if (name === "$form" || name === "$app") continue;
+
+      if (name.startsWith("*")) {
+        name = name.slice(1)
+      }
+
       const controller = this.getClosestController(el, name);
       controllers.set(name, controller);
       signature += `>> controller:${name} >> ${
@@ -1934,7 +1919,7 @@ export class Application {
     return {
       signature,
       info: {
-        context,
+        scope,
         controllers,
         // Keep registration order so effects run in the same order as before.
         effects: this._effects.filter((effect) => matched.has(effect)),

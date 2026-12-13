@@ -4,7 +4,7 @@ import { Application } from "downflow";
 
 test("Should properly bind properties", async () => {
   const application = Application.start();
-  application.context = {
+  application.state = {
     foo: "bar",
   };
 
@@ -16,7 +16,7 @@ test("Should properly bind properties", async () => {
 
 test("Should properly re-bind properties on change", async () => {
   const application = Application.start();
-  application.context = {
+  application.state = {
     foo: "bar",
   };
 
@@ -28,7 +28,7 @@ test("Should properly re-bind properties on change", async () => {
   await aTimeout(0);
   assert.equal(el.getAttribute("value"), "baz");
 
-  application.context.foo = "foo";
+  application.state.foo = "foo";
   await aTimeout(0);
   assert.equal(el.getAttribute("value"), "foo");
   application.stop();

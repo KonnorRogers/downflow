@@ -6,7 +6,7 @@ Every named input already has live state behind it. `$form` is how you read it.
     <div>Give us your name!</div>
     <input name="name">
   </label>
-  Your name is: <span flow-context="$form" flow-text="name"></span>
+  Your name is: <span flow-scope="$form" flow-text="name"></span>
 </form>
 ```
 
@@ -26,13 +26,13 @@ Type into the input and the span updates as you go. No JavaScript, no `flow-bind
 
 <div>
   Your name is:
-  <span form="my-form" flow-context="$form" flow-text="name"></span>
+  <span form="my-form" flow-scope="$form" flow-text="name"></span>
 </div>
 ```
 
-## Reading a value without setting flow-context
+## Reading a value without setting flow-scope
 
-You can skip `flow-context="$form"` entirely and prefix the key instead. Useful when the element is already using a different context for other bindings.
+You can skip `flow-scope="$form"` entirely and prefix the key instead. Useful when the element is already using a different scope for other bindings.
 
 ```html
 <form>
@@ -51,4 +51,4 @@ The state seeds itself from whatever is already in the input when downflow first
 
 ## This is read only
 
-`$form` gives you a live view of the form. It doesn't let you write into it from your own state, and it doesn't write into `application.context`. To push a value from a form control into your own state, see [Two-Way Binding]({{ "/docs/learn/two-way-binding/" | url }}).
+`$form` gives you a live view of the form. It doesn't let you write into it from your own state, and it doesn't write into `application.state`. To push a value from a form control into your own state, see [Two-Way Binding]({{ "/docs/learn/two-way-binding/" | url }}).

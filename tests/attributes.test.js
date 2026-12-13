@@ -4,7 +4,7 @@ import { start } from "./test-helpers.js";
 
 test("Should properly bind attributes", async () => {
   const application = start();
-  application.context = {
+  application.state = {
     foo: "bar",
   };
 

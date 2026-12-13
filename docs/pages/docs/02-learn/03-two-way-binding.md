@@ -49,29 +49,29 @@ Do note, if one of the properties you want to bind to has an uppercase, then you
 
 ## Binding into a controller
 
-`flow-bind` follows the same `flow-context` as `flow-text`. Put it inside an element scoped to a controller and it writes there instead of `application.context`.
+`flow-bind` follows the same `flow-scope` as `flow-text`. Put it inside an element scoped to a controller and it writes there instead of `application.state`.
 
 ```html
-<div flow-controller="settings" flow-context="settings">
+<div flow-controller="settings" flow-scope="*settings">
   <input flow-bind="theme">
 </div>
 ```
 
-Writes to the `settings` controller's `context.theme`.
+Writes to the `settings` controller's `state.theme`.
 
 ## Overriding where it writes
 
-Add `:$context` after the key to send a binding somewhere other than the current `flow-context`, without changing the attribute on a parent element.
+Add `:$app`, `:$form`, or `*<controller_name>` after the key to send a binding somewhere other than the current `flow-scope`, without changing the attribute on a parent element.
 
 ```html
-<div flow-controller="settings" flow-context="settings">
+<div flow-controller="settings" flow-scope="*settings">
   <!-- still goes to settings' context -->
   <input flow-bind="theme">
-  <!-- opts out, writes to application.context.theme instead -->
-  <input flow-bind="theme:$context">
+  <!-- opts out, writes to application.state.theme instead -->
+  <input flow-bind="theme:$app">
   <!-- targets a different controller entirely -->
-  <input flow-bind="theme:other-controller">
+  <input flow-bind="theme:*other-controller">
 </div>
 ```
 
-The attribute form takes the override as its value: `flow-bind:theme="$context"`.
+The attribute form takes the override as its value: `flow-bind:theme="$app"`.
