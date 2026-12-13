@@ -1825,6 +1825,10 @@ var ActionParser = class {
         globalTarget += scanner.pop();
         return globalTarget;
       }
+      if (scanner.peek(1) === "#") {
+        globalTarget += scanner.pop();
+        return globalTarget;
+      }
       globalTarget += scanner.pop();
     }
     return globalTarget || null;
@@ -1990,13 +1994,7 @@ var Application = class {
         const [first, ...rest] = binding.split("|");
         return { key: first.trim(), filters: rest.map((str) => str.trim()) };
       });
-      let value = this.resolveValue(el, key);
-      for (const filter of filters) {
-        const callback = this.filters[filter];
-        if (typeof callback === "function") {
-          value = callback(value);
-        }
-      }
+      let value = this.resolveFiltered(el, binding);
       return value == null ? "" : String(value);
     };
     this.getActionBinding = (node) => {
@@ -2123,8 +2121,11 @@ var Application = class {
           return attributeName.includes(self2.propertyBindingAttribute);
         },
         references: (el) => {
-          const key = self2.getPropertyBinding(el)?.split(":")[1];
-          return key ? [key] : [];
+          const pairs = this._parsePairs(this.getPropertyBinding(el));
+          if (!pairs) {
+            return [];
+          }
+          return pairs.map(([, key]) => key);
         }
       },
       {
@@ -2134,8 +2135,11 @@ var Application = class {
           return attributeName.includes(self2.attributeBindingAttribute);
         },
         references: (el) => {
-          const key = this.getAttributeBinding(el)?.split(":")[1];
-          return key ? [key] : [];
+          const pairs = this._parsePairs(this.getAttributeBinding(el));
+          if (!pairs) {
+            return [];
+          }
+          return pairs.map(([, key]) => key);
         }
       }
     ];
@@ -2914,40 +2918,36 @@ var Application = class {
     const fn = function(evt) {
       let shouldCallFunction = true;
       let controller = null;
-      if (controllerName) {
+      if (controllerName === "$app") {
+        controller = self2.state;
+      } else if (controllerName === "$form") {
+        const form = self2.getAssociatedForm(element);
+        if (form) {
+          controller = self2._stateForForm(form);
+        } else {
+          console.error(element);
+          console.error("No form associated with this element.");
+        }
+      } else if (controllerName?.startsWith("$")) {
+      } else if (controllerName) {
         controller = self2.getClosestController(element, controllerName);
       } else {
         controller = self2.resolveScope(element);
       }
       if (eventModifier && evt instanceof KeyboardEvent) {
-        shouldCallFunction = false;
-        for (const [_, value] of Object.entries(keymapSchema)) {
-          const keyRegex = new RegExp(value);
-          if (eventModifier.match(keyRegex)) {
-            if (evt.key.match(value)) {
-              if (additionalEventModifiers.length > 0) {
-                shouldCallFunction = additionalEventModifiers.every(
-                  (modifier) => {
-                    const evtKey = (
-                      /** @type {keyof typeof evt} */
-                      modifierSchema[
-                        /** @type {keyof typeof modifierSchema} */
-                        modifier
-                      ]
-                    );
-                    return evt[evtKey] === true;
-                  }
-                );
-                if (shouldCallFunction) {
-                  break;
-                }
-              } else {
-                shouldCallFunction = true;
-                break;
-              }
-            }
-          }
-        }
+        const expected = keymapSchema[eventModifier] ?? eventModifier;
+        const keyMatches = evt.key === expected || evt.key.toLowerCase() === expected;
+        shouldCallFunction = keyMatches && additionalEventModifiers.every((modifier) => {
+          const name = (
+            /** @type {keyof typeof modifierSchema} */
+            modifier
+          );
+          const prop = (
+            /** @type {"ctrlKey" | "altKey" | "metaKey" | "shiftKey"} */
+            modifierSchema[name]
+          );
+          return evt[prop];
+        });
       }
       if (shouldCallFunction && controllerFunction) {
         if (controller) {
@@ -3215,15 +3215,18 @@ var Application = class {
    * @param {Element} el
    */
   _effectAttributes(el) {
-    const attributeText = this.getAttributeBinding(el);
-    if (!attributeText) return;
-    const [attr, key] = attributeText.split(":");
-    const value = this.resolveValue(el, key);
-    if (value == null || value === false || value === true) {
-      el.toggleAttribute(attr, Boolean(value));
+    const pairs = this._parsePairs(this.getAttributeBinding(el));
+    if (!pairs) {
       return;
     }
-    el.setAttribute(attr, String(value));
+    for (const [attr, key] of pairs) {
+      const value = this.resolveFiltered(el, key);
+      if (value == null || typeof value === "boolean") {
+        el.toggleAttribute(attr, Boolean(value));
+      } else {
+        el.setAttribute(attr, String(value));
+      }
+    }
   }
   /**
    * @param {Element} el
@@ -3249,15 +3252,7 @@ var Application = class {
       console.warn(`downflow: unknown scope "${scopeStr}"`, el);
       return null;
     }
-    const formAttr = el.getAttribute("form");
-    const rootNode = (
-      /** @type {Element} */
-      el.getRootNode() || document
-    );
-    const form = (
-      /** @type {HTMLFormElement | null} */
-      formAttr ? rootNode.querySelector(`form#${formAttr}`) : el.closest("form")
-    );
+    const form = this.getAssociatedForm(el);
     if (form) {
       return this._stateForForm(form);
     }
@@ -3266,13 +3261,31 @@ var Application = class {
    * @param {Element} el
    */
   _effectProperties(el) {
-    const propertyText = this.getPropertyBinding(el);
-    if (!propertyText) {
+    const pairs = this._parsePairs(this.getPropertyBinding(el));
+    if (!pairs) {
       return;
     }
-    const [prop, key] = propertyText.split(":");
-    const value = this.resolveValue(el, key);
-    el[prop] = value;
+    for (const [prop, key] of pairs) {
+      el[prop] = this.resolveFiltered(el, key);
+    }
+  }
+  /**
+   * @param {Element} el
+   */
+  getAssociatedForm(el) {
+    if (!el) {
+      return null;
+    }
+    const formAttr = el.getAttribute?.("form");
+    const rootNode = (
+      /** @type {Element} */
+      el.getRootNode() || document
+    );
+    const form = (
+      /** @type {HTMLFormElement | null} */
+      formAttr ? rootNode.querySelector(`form#${formAttr}`) : el.closest("form")
+    );
+    return form;
   }
   /**
    * @param {Element} el
@@ -3385,6 +3398,40 @@ var Application = class {
     }
     return id;
   }
+  /**
+  * "disabled:busy aria-label:label" -> [["disabled", "busy"], ["aria-label", "label"]]
+  * @param {string | null | undefined} text
+  */
+  _parsePairs(text) {
+    if (!text) {
+      return null;
+    }
+    return (this.trimFilterWhitespace(text).split(/\s+/) ?? []).filter((pair) => pair.includes(":")).map((pair) => {
+      const i = pair.indexOf(":");
+      return [pair.slice(0, i), pair.slice(i + 1)];
+    });
+  }
+  /**
+   * @param {string} text
+   */
+  trimFilterWhitespace(text) {
+    return text?.replace(/\s*\|\s*/g, "|").trim();
+  }
+  /**
+  * @param {Element} el
+  * @param {string} binding - e.g. "name|trim|upcase"
+  */
+  resolveFiltered(el, binding) {
+    const [key, ...filters] = binding.split("|").map((s) => s.trim());
+    let value = this.resolveValue(el, key);
+    for (const filter of filters) {
+      const filterFunction = this.filters[filter];
+      if (typeof filterFunction === "function") {
+        value = filterFunction(value);
+      }
+    }
+    return value;
+  }
 };
 function hasElement(nodes) {
   for (const node of nodes) {
@@ -3453,4 +3500,4 @@ export {
   * @license MIT
   **)
 */
-//# sourceMappingURL=chunk-R7AHVN6P.js.map
+//# sourceMappingURL=chunk-OWKS5SV4.js.map
