@@ -39,7 +39,9 @@ Just like all the other bindings in downflow, `flow-action` inherits the closest
 If you need to opt out of the scope, you can do so by doing:
 
 ```html
-flow-action="click->$scope#doThing"
+flow-action="click->$app#doThing"
+flow-action="submit->$form#doThing"
+flow-action="submit->foo#doThing"
 ```
 
 There are 2 "keywords" in downflow for scopes.
