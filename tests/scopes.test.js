@@ -66,7 +66,7 @@ test("Should properly handle form scopes in the value", async () => {
   assert.equal(form.querySelector("span").textContent, "foo");
 });
 
-test("Should properly handle busting using $scope", async () => {
+test("Should properly handle busting using $app", async () => {
   const application = start();
   application.state = {
     foo: "BIZZY",
