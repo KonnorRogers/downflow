@@ -11,6 +11,7 @@
 
 ### Bug Fixes
 
+- Fixed a bug in modifier + globalTarget parsing.
 - Fixed a bug where `rootElement` was not properly being set.
 - Fixed a bug with boolean attributes not properly using using `toggleAttribute`.
 - Fixed a bug where keys like `esc` would fire on every key stroke.

@@ -17,17 +17,17 @@ To make your own controller, extend the `Controller` class from `downflow`, add 
     static controllerName = "counter"
 
     initialize () {
-      this.context = {
+      this.state = {
         count: 0
       }
     }
 
     increment () {
-      this.context.count++;
+      this.state.count++;
     }
 
     decrement () {
-      this.context.count--;
+      this.state.count--;
     }
   }
 
@@ -61,7 +61,7 @@ class CounterController extends Controller {
 
     this.formData // FormData from the form above.
 
-    this.context // deep reactive state of the controller.
+    this.state // deep reactive state of the controller.
   }
 
   /** Called when the controller connects */

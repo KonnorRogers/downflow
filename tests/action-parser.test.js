@@ -117,6 +117,36 @@ test("Should properly parse additional event modifiers", () => {
   assert.equal(obj.actionOptions.length, 0);
 });
 
+test("Should properly parse additional event modifiers", () => {
+  let action = "keydown.shift+ctrl+esc@window#my_function";
+
+  const obj = new ActionParser(action).parse();
+
+  assert.equal(obj.eventName, "keydown");
+  assert.equal(obj.eventModifier, "esc");
+  assert.equal(obj.additionalEventModifiers.length, 2);
+  assert.equal(obj.additionalEventModifiers[0], "shift");
+  assert.equal(obj.additionalEventModifiers[1], "ctrl");
+  assert.equal(obj.controllerName, null);
+  assert.equal(obj.controllerFunction, "my_function");
+  assert.equal(obj.globalTarget, "window");
+  assert.equal(obj.actionOptions.length, 0);
+});
+
+test("Should properly parse event modifiers with @window", () => {
+  let action = "keydown.esc@window#my_function";
+
+  const obj = new ActionParser(action).parse();
+
+  assert.equal(obj.eventName, "keydown");
+  assert.equal(obj.eventModifier, "esc");
+  assert.equal(obj.additionalEventModifiers.length, 0);
+  assert.equal(obj.controllerName, null);
+  assert.equal(obj.controllerFunction, "my_function");
+  assert.equal(obj.globalTarget, "window");
+  assert.equal(obj.actionOptions.length, 0);
+});
+
 test("falls back to global controller", () => {
   let action = "keydownescmy-gallery#my_function";
 

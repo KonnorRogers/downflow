@@ -274,14 +274,7 @@ export class Application {
         return { key: first.trim(), filters: rest.map((str) => str.trim()) };
       });
 
-      let value = this.resolveValue(el, key);
-      for (const filter of filters) {
-        // @ts-expect-error
-        const callback = this.filters[filter];
-        if (typeof callback === "function") {
-          value = callback(value);
-        }
-      }
+      let value = this.resolveFiltered(el, binding);
 
       return value == null ? "" : String(value);
     };
@@ -452,8 +445,10 @@ export class Application {
           return attributeName.includes(self.propertyBindingAttribute);
         },
         references: (el) => {
-          const key = self.getPropertyBinding(el)?.split(":")[1];
-          return key ? [key] : [];
+          const pairs = this._parsePairs(this.getPropertyBinding(el))
+
+          if (!pairs) { return [] }
+          return pairs.map(([, key]) => key)
         },
       },
       {
@@ -463,8 +458,10 @@ export class Application {
           return attributeName.includes(self.attributeBindingAttribute);
         },
         references: (el) => {
-          const key = this.getAttributeBinding(el)?.split(":")[1];
-          return key ? [key] : [];
+          const pairs = this._parsePairs(this.getAttributeBinding(el))
+
+          if (!pairs) { return [] }
+          return pairs.map(([, key]) => key)
         },
       },
     ];
@@ -1415,47 +1412,45 @@ export class Application {
       let shouldCallFunction = true;
       let controller = null;
 
-      if (controllerName) {
+      if (controllerName === "$app") {
+        controller = self.state;
+      } else if (controllerName === "$form") {
+        const form = self.getAssociatedForm(element)
+
+        if (form) {
+          controller = self._stateForForm(form);
+        } else {
+          console.error(element)
+          console.error("No form associated with this element.")
+        }
+      } else if (controllerName?.startsWith("$")) {
+        // TODO: For when we implement "loop" scopes.
+      } else if (controllerName) {
         // The controller may not always be at the element level. We need to search for its closest parent controller, we use closest on the target *IN CASE* the controller is defined on the current element.
         controller = self.getClosestController(element, controllerName);
       } else {
         controller = self.resolveScope(element);
       }
 
-      // This will need to check the keymapSchema to see if it should fire.
       if (eventModifier && evt instanceof KeyboardEvent) {
-        // Make it false so we have to override it in the loop.
-        shouldCallFunction = false;
-        for (const [_, value] of Object.entries(keymapSchema)) {
-          const keyRegex = new RegExp(value);
+        // "esc" -> "Escape". Names not in the map, like "a", stay as they are.
+        const expected = keymapSchema[eventModifier] ?? eventModifier;
 
-          if (eventModifier.match(keyRegex)) {
-            // Now we know they want this key.
-            if (evt.key.match(value)) {
-              if (additionalEventModifiers.length > 0) {
-                shouldCallFunction = additionalEventModifiers.every(
-                  (modifier) => {
-                    const evtKey = /** @type {keyof typeof evt} */ (
-                      modifierSchema[
-                        /** @type {keyof typeof modifierSchema} */ (modifier)
-                      ]
-                    );
+        const keyMatches =
+          evt.key === expected || evt.key.toLowerCase() === expected;
 
-                    return evt[evtKey] === true;
-                  },
-                );
-
-                if (shouldCallFunction) {
-                  break;
-                }
-              } else {
-                shouldCallFunction = true;
-                break;
-              }
-            }
-          }
-        }
+        shouldCallFunction =
+          keyMatches &&
+          additionalEventModifiers.every((modifier) => {
+            const name = /** @type {keyof typeof modifierSchema} */ (modifier);
+            const prop = /** @type {"ctrlKey" | "altKey" | "metaKey" | "shiftKey"} */ (
+              modifierSchema[name]
+            );
+            return evt[prop];
+          });
       }
+
+      // This will need to check the keymapSchema to see if it should fire.
 
       if (shouldCallFunction && controllerFunction) {
         // controller function may contain `.`, so dig for the keys.
@@ -1766,16 +1761,17 @@ export class Application {
    * @param {Element} el
    */
   _effectAttributes(el) {
-    const attributeText = this.getAttributeBinding(el);
-    if (!attributeText) return;
-    const [attr, key] = attributeText.split(":");
-    const value = this.resolveValue(el, key);
-    if (value == null || value === false || value === true) {
-      el.toggleAttribute(attr, Boolean(value));
-      return
-    }
+    const pairs = this._parsePairs(this.getAttributeBinding(el))
+    if (!pairs) { return }
+    for (const [attr, key] of pairs) {
+      const value = this.resolveFiltered(el, key);
 
-    el.setAttribute(attr, String(value));
+      if (value == null || typeof value === "boolean") {
+        el.toggleAttribute(attr, Boolean(value));
+      } else {
+        el.setAttribute(attr, String(value));
+      }
+    }
   }
 
   /**
@@ -1812,11 +1808,7 @@ export class Application {
     }
 
     // `$form`
-    const formAttr = el.getAttribute("form");
-    const rootNode = /** @type {Element} */ (el.getRootNode() || document);
-    const form = /** @type {HTMLFormElement | null} */ (
-      formAttr ? rootNode.querySelector(`form#${formAttr}`) : el.closest("form")
-    );
+    const form = this.getAssociatedForm(el)
 
     if (form) {
       return this._stateForForm(form);
@@ -1827,14 +1819,28 @@ export class Application {
    * @param {Element} el
    */
   _effectProperties(el) {
-    const propertyText = this.getPropertyBinding(el);
-    if (!propertyText) {
-      return;
+    const pairs = this._parsePairs(this.getPropertyBinding(el))
+
+    if (!pairs) { return }
+
+    for (const [prop, key] of pairs) {
+      // @ts-expect-error
+      el[prop] = this.resolveFiltered(el, key);
     }
-    const [prop, key] = propertyText.split(":");
-    const value = this.resolveValue(el, key);
-    // @ts-expect-error
-    el[prop] = value;
+  }
+
+  /**
+   * @param {Element} el
+   */
+  getAssociatedForm (el) {
+    if (!el) { return null }
+
+    const formAttr = el.getAttribute?.("form");
+    const rootNode = /** @type {Element} */ (el.getRootNode() || document);
+    const form = /** @type {HTMLFormElement | null} */ (
+      formAttr ? rootNode.querySelector(`form#${formAttr}`) : el.closest("form")
+    );
+    return form
   }
 
   /**
@@ -1986,6 +1992,45 @@ export class Application {
       this._controllerIds.set(controller, id);
     }
     return id;
+  }
+
+  /**
+  * "disabled:busy aria-label:label" -> [["disabled", "busy"], ["aria-label", "label"]]
+  * @param {string | null | undefined} text
+  */
+  _parsePairs(text) {
+    if (!text) { return null }
+
+    return (this.trimFilterWhitespace(text).split(/\s+/) ?? [])
+      .filter((pair) => pair.includes(":"))
+      .map((pair) => {
+        const i = pair.indexOf(":");
+        return [pair.slice(0, i), pair.slice(i + 1)];
+      });
+  }
+
+  /**
+   * @param {string} text
+   */
+  trimFilterWhitespace (text) {
+    return text?.replace(/\s*\|\s*/g, "|").trim()
+  }
+  /**
+  * @param {Element} el
+  * @param {string} binding - e.g. "name|trim|upcase"
+  */
+  resolveFiltered(el, binding) {
+    const [key, ...filters] = binding.split("|").map((s) => s.trim());
+
+    let value = this.resolveValue(el, key)
+    for (const filter of filters) {
+      // @ts-expect-error
+      const filterFunction = this.filters[filter];
+      if (typeof filterFunction === "function") {
+        value = filterFunction(value)
+      }
+    }
+    return value
   }
 }
 
