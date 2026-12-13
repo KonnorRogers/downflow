@@ -29,9 +29,9 @@ class ListController extends Controller {
 /** @param {number} i */
 function rowHTML(i) {
   return `<div flow-controller="row" flow-target="list.row" class="row">
-    <span flow-target="row.label" flow-scope="$row" flow-text="label"></span>
+    <span flow-target="row.label" flow-scope="*row" flow-text="label"></span>
     <span flow-text="$app.title"></span>
-    <input flow-scope="row" flow-bind="name">
+    <input flow-scope="*row" flow-bind="name">
     <button flow-action="click->row#select">select</button>
     <span class="plain">${i}</span>
   </div>`;
