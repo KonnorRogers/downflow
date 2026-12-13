@@ -81,7 +81,7 @@ import '@pagefind/component-ui';
 // driveShaft.start();
 const application = new Application()
 
-application.context = window?.application?.context
+application.state = window?.application?.state
 window.application = application
 application.start()
 
@@ -121,7 +121,7 @@ class ColorSwitcherController extends Controller {
       })
     ) {
       event.preventDefault();
-      window.application.context.color.toggleMode()
+      window.application.state.color.toggleMode()
     }
   }
 }
@@ -192,7 +192,7 @@ function handleBodySwap (e) {
   updateMenu(newBody)
   updatePage(newBody)
 
-  const { light, dark, mode } = application.context.color
+  const { light, dark, mode } = application.state.color
   application.reconcile()
 }
 

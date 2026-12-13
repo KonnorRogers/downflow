@@ -3748,12 +3748,12 @@ wa-page::part(menu) {
     }
 
     window.application ||= {}
-    window.application.context = {
+    window.application.state = {
       packageManager: toPackageManager(sessionStorage.getItem("packageManager")),
       setPackageManager (e) {
         let packageManager = toPackageManager(e.detail?.name)
         sessionStorage.setItem("packageManager", packageManager)
-        window.application.context.packageManager = packageManager
+        window.application.state.packageManager = packageManager
       },
       color: {
         mode: null,
@@ -3764,26 +3764,26 @@ wa-page::part(menu) {
           const target = e.target
           if (!target) { return }
 
-          const context = window.application.context.color
+          const state = window.application.state.color
 
           let mode = target.value
 
           if (e.type === "change") {
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
             return
           }
 
           const clickedMode = mode
-          const currentMode = context.mode
+          const currentMode = state.mode
           if (clickedMode === currentMode) {
             mode = clickedMode === "dark" ? "light" : "dark"
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
           }
         },
         toggleMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           let mode = color.mode
           if (mode === "dark") {
             mode = "light"
@@ -3799,19 +3799,19 @@ wa-page::part(menu) {
         },
         setMode (mode) {
           document.documentElement.classList.toggle("wa-dark", mode === "dark")
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.mode = mode
           color.light = mode === "light"
           color.dark = mode === "dark"
         },
         storeMode (mode) {
-           globalThis.sessionStorage.setItem(window.application.context.color.sessionKey, mode)
+           globalThis.sessionStorage.setItem(window.application.state.color.sessionKey, mode)
         },
         getMode (mode) {
-           return globalThis.sessionStorage.getItem(window.application.context.color.sessionKey)
+           return globalThis.sessionStorage.getItem(window.application.state.color.sessionKey)
         },
         setInitialMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.light = false
           color.dark = false
           color.mode = null
@@ -3826,7 +3826,7 @@ wa-page::part(menu) {
       }
     }
 
-    window.application.context.color.setInitialMode()
+    window.application.state.color.setInitialMode()
   })();
 </script>
 
@@ -18753,7 +18753,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-557fca58-488f-46-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-09fcded1-96ef-42-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -21477,7 +21477,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-557fca58-488f-46"><code id="code-block-557fca58-488f-46-inner"><span class="line"><span style="color:#81A1C1">&#x3C;script</span><span style="color:#8FBCBB"> type</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">module</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-09fcded1-96ef-42"><code id="code-block-09fcded1-96ef-42-inner"><span class="line"><span style="color:#81A1C1">&#x3C;script</span><span style="color:#8FBCBB"> type</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">module</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
 <span class="line"><span style="color:#81A1C1">  import</span><span style="color:#ECEFF4"> {</span><span style="color:#8FBCBB"> Application</span><span style="color:#ECEFF4"> }</span><span style="color:#81A1C1"> from</span><span style="color:#ECEFF4"> "</span><span style="color:#A3BE8C">downflow</span><span style="color:#ECEFF4">"</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#81A1C1">  const</span><span style="color:#D8DEE9"> application</span><span style="color:#81A1C1"> =</span><span style="color:#81A1C1"> new</span><span style="color:#88C0D0"> Application</span><span style="color:#D8DEE9FF">()</span></span>
@@ -25243,12 +25243,12 @@ wa-page::part(menu) {
     }
 
     window.application ||= {}
-    window.application.context = {
+    window.application.state = {
       packageManager: toPackageManager(sessionStorage.getItem(&quot;packageManager&quot;)),
       setPackageManager (e) {
         let packageManager = toPackageManager(e.detail?.name)
         sessionStorage.setItem(&quot;packageManager&quot;, packageManager)
-        window.application.context.packageManager = packageManager
+        window.application.state.packageManager = packageManager
       },
       color: {
         mode: null,
@@ -25259,26 +25259,26 @@ wa-page::part(menu) {
           const target = e.target
           if (!target) { return }
 
-          const context = window.application.context.color
+          const state = window.application.state.color
 
           let mode = target.value
 
           if (e.type === &quot;change&quot;) {
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
             return
           }
 
           const clickedMode = mode
-          const currentMode = context.mode
+          const currentMode = state.mode
           if (clickedMode === currentMode) {
             mode = clickedMode === &quot;dark&quot; ? &quot;light&quot; : &quot;dark&quot;
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
           }
         },
         toggleMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           let mode = color.mode
           if (mode === &quot;dark&quot;) {
             mode = &quot;light&quot;
@@ -25294,19 +25294,19 @@ wa-page::part(menu) {
         },
         setMode (mode) {
           document.documentElement.classList.toggle(&quot;wa-dark&quot;, mode === &quot;dark&quot;)
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.mode = mode
           color.light = mode === &quot;light&quot;
           color.dark = mode === &quot;dark&quot;
         },
         storeMode (mode) {
-           globalThis.sessionStorage.setItem(window.application.context.color.sessionKey, mode)
+           globalThis.sessionStorage.setItem(window.application.state.color.sessionKey, mode)
         },
         getMode (mode) {
-           return globalThis.sessionStorage.getItem(window.application.context.color.sessionKey)
+           return globalThis.sessionStorage.getItem(window.application.state.color.sessionKey)
         },
         setInitialMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.light = false
           color.dark = false
           color.mode = null
@@ -25321,7 +25321,7 @@ wa-page::part(menu) {
       }
     }
 
-    window.application.context.color.setInitialMode()
+    window.application.state.color.setInitialMode()
   })();
 &lt;/script&gt;
 
@@ -29199,12 +29199,12 @@ wa-page::part(menu) {
     }
 
     window.application ||= {}
-    window.application.context = {
+    window.application.state = {
       packageManager: toPackageManager(sessionStorage.getItem(&quot;packageManager&quot;)),
       setPackageManager (e) {
         let packageManager = toPackageManager(e.detail?.name)
         sessionStorage.setItem(&quot;packageManager&quot;, packageManager)
-        window.application.context.packageManager = packageManager
+        window.application.state.packageManager = packageManager
       },
       color: {
         mode: null,
@@ -29215,26 +29215,26 @@ wa-page::part(menu) {
           const target = e.target
           if (!target) { return }
 
-          const context = window.application.context.color
+          const state = window.application.state.color
 
           let mode = target.value
 
           if (e.type === &quot;change&quot;) {
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
             return
           }
 
           const clickedMode = mode
-          const currentMode = context.mode
+          const currentMode = state.mode
           if (clickedMode === currentMode) {
             mode = clickedMode === &quot;dark&quot; ? &quot;light&quot; : &quot;dark&quot;
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
           }
         },
         toggleMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           let mode = color.mode
           if (mode === &quot;dark&quot;) {
             mode = &quot;light&quot;
@@ -29250,19 +29250,19 @@ wa-page::part(menu) {
         },
         setMode (mode) {
           document.documentElement.classList.toggle(&quot;wa-dark&quot;, mode === &quot;dark&quot;)
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.mode = mode
           color.light = mode === &quot;light&quot;
           color.dark = mode === &quot;dark&quot;
         },
         storeMode (mode) {
-           globalThis.sessionStorage.setItem(window.application.context.color.sessionKey, mode)
+           globalThis.sessionStorage.setItem(window.application.state.color.sessionKey, mode)
         },
         getMode (mode) {
-           return globalThis.sessionStorage.getItem(window.application.context.color.sessionKey)
+           return globalThis.sessionStorage.getItem(window.application.state.color.sessionKey)
         },
         setInitialMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.light = false
           color.dark = false
           color.mode = null
@@ -29277,7 +29277,7 @@ wa-page::part(menu) {
       }
     }
 
-    window.application.context.color.setInitialMode()
+    window.application.state.color.setInitialMode()
   })();
 &lt;/script&gt;
 
@@ -32409,13 +32409,13 @@ wa-page::part(menu) {
 </div>
 <p>Type into the input and the paragraph shows <code>Hello &lt;name&gt;</code>, or <code>Hello stranger</code> when it's empty.</p>
 <h2 id="filters-are-for-flow-text"><a href="#filters-are-for-flow-text">#</a> Filters are for flow-text</h2>
-<p><code>flow-attr</code> and <code>flow-prop</code> don't run filters. If you need a computed attribute or property, put a getter on your context instead. It will still be reactive just like any other property, as long as it is reading from another reactive property in the context.</p>
+<p><code>flow-attr</code> and <code>flow-prop</code> don't run filters. If you need a computed attribute or property, put a getter on your state instead. It will still be reactive just like any other property, as long as it is reading from another reactive property in the state.</p>
 
           <div class="code-block">
             <div class="code-block-actions">
               <div class="code-block-lang">js</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-ac14e06e-3e5f-48-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-40ec2154-73db-42-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -35139,10 +35139,10 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-js" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="js" id="code-block-ac14e06e-3e5f-48"><code id="code-block-ac14e06e-3e5f-48-inner"><span class="line"><span style="color:#D8DEE9">application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">context</span><span style="color:#81A1C1"> =</span><span style="color:#ECEFF4"> {</span></span>
+            <pre class="shiki nord language-js" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="js" id="code-block-40ec2154-73db-42"><code id="code-block-40ec2154-73db-42-inner"><span class="line"><span style="color:#D8DEE9">application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">state</span><span style="color:#81A1C1"> =</span><span style="color:#ECEFF4"> {</span></span>
 <span class="line"><span style="color:#88C0D0">  name</span><span style="color:#ECEFF4">:</span><span style="color:#ECEFF4"> ""</span><span style="color:#ECEFF4">,</span></span>
 <span class="line"><span style="color:#81A1C1">  get</span><span style="color:#88C0D0"> displayName</span><span style="color:#ECEFF4">()</span><span style="color:#ECEFF4"> {</span></span>
-<span class="line"><span style="color:#81A1C1">    return</span><span style="color:#ECEFF4"> `</span><span style="color:#A3BE8C">Hello </span><span style="color:#81A1C1">${</span><span style="color:#D8DEE9">application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">context</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">name</span><span style="color:#81A1C1"> ||</span><span style="color:#ECEFF4"> "</span><span style="color:#A3BE8C">stranger</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">}</span><span style="color:#ECEFF4">`</span><span style="color:#81A1C1">;</span></span>
+<span class="line"><span style="color:#81A1C1">    return</span><span style="color:#ECEFF4"> `</span><span style="color:#A3BE8C">Hello </span><span style="color:#81A1C1">${</span><span style="color:#D8DEE9">application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">state</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">name</span><span style="color:#81A1C1"> ||</span><span style="color:#ECEFF4"> "</span><span style="color:#A3BE8C">stranger</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">}</span><span style="color:#ECEFF4">`</span><span style="color:#81A1C1">;</span></span>
 <span class="line"><span style="color:#ECEFF4">  },</span></span>
 <span class="line"><span style="color:#ECEFF4">}</span><span style="color:#81A1C1">;</span></span>
 <span class="line"></span></code></pre>
@@ -35153,7 +35153,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-6e1e1bc6-5afc-41-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-50783716-a825-4a-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -37877,7 +37877,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-6e1e1bc6-5afc-41"><code id="code-block-6e1e1bc6-5afc-41-inner"><span class="line"><span style="color:#81A1C1">&#x3C;span</span><span style="color:#8FBCBB"> flow-text</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">displayName</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">>&#x3C;/span></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-50783716-a825-4a"><code id="code-block-50783716-a825-4a-inner"><span class="line"><span style="color:#81A1C1">&#x3C;span</span><span style="color:#8FBCBB"> flow-text</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">displayName</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">>&#x3C;/span></span></span>
 <span class="line"></span></code></pre>
           </div>
         
