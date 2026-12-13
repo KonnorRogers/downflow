@@ -1519,17 +1519,17 @@ var Controller = class {
     this.application = application;
     this.controllerName = controllerName;
     this.isConnected = false;
-    this._contextRef = ref({});
+    this._stateRef = ref({});
   }
-  get context() {
-    return this._contextRef.value;
+  get state() {
+    return this._stateRef.value;
   }
-  set context(obj) {
+  set state(obj) {
     if (isRef(obj)) {
-      this._contextRef.value = obj.value;
+      this._stateRef.value = obj.value;
       return;
     }
-    this._contextRef.value = obj;
+    this._stateRef.value = obj;
   }
   /**
    * Finds the closest form element.
@@ -1966,7 +1966,7 @@ var Application = class {
     this._referenceCache = /* @__PURE__ */ new Map();
     this._actionCache = /* @__PURE__ */ new Map();
     this._bindingInfo = /* @__PURE__ */ new Map();
-    this.contextAttribute = "flow-context";
+    this.scopeAttribute = "flow-scope";
     this.bindAttribute = "flow-bind";
     this.controllerAttribute = "flow-controller";
     this.getControllerBinding = (node) => {
@@ -2002,8 +2002,8 @@ var Application = class {
     this.getActionBinding = (node) => {
       return node.getAttribute?.(this.actionAttribute);
     };
-    this.getContextBinding = (node) => {
-      return node.getAttribute?.(this.contextAttribute);
+    this.getScopeBinding = (node) => {
+      return node.getAttribute?.(this.scopeAttribute);
     };
     this.attributeBindingAttribute = "flow-attr";
     this.getAttributeBinding = (node) => {
@@ -2086,13 +2086,13 @@ var Application = class {
         );
       }
     };
-    this._contextRef = ref({});
+    this._stateRef = ref({});
     this.forms = document.forms;
     this.effectScheduler = new EffectScheduler((fn) => this.flushChanges(fn));
     this._bindingScopes = /* @__PURE__ */ new Map();
     this._formState = /* @__PURE__ */ new WeakMap();
     this.formEvents = ["change", "input"];
-    this.eventUpdateContext = (e) => {
+    this.eventUpdateScope = (e) => {
       const target = (
         /** @type {HTMLInputElement | null} */
         e.target
@@ -2148,10 +2148,10 @@ var Application = class {
     if (!el.hasAttributes()) return;
     const bindings = this.parseBindings(el);
     bindings.forEach((binding) => {
-      const context = this.resolveContext(el, binding.contextString);
+      const scope = this.resolveScope(el, binding.scopeString);
       const keys = binding.property.split(".");
       const finalKey = keys.pop();
-      const obj = dig_p(context, ...keys);
+      const obj = dig_p(scope, ...keys);
       if (finalKey && obj) {
         obj[finalKey] = this._readFormControl(el);
       }
@@ -2166,15 +2166,15 @@ var Application = class {
     }
     this._stateForForm(form)[name] = this._readFormControl(el);
   }
-  get context() {
-    return this._contextRef.value;
+  get state() {
+    return this._stateRef.value;
   }
-  set context(ctx) {
+  set state(ctx) {
     if (isRef(ctx)) {
-      this._contextRef.value = ctx.value;
+      this._stateRef.value = ctx.value;
       return;
     }
-    this._contextRef.value = ctx;
+    this._stateRef.value = ctx;
   }
   /**
    * Flushes changes and pauses the observer.
@@ -2320,47 +2320,40 @@ var Application = class {
     return element;
   }
   /**
-   * Search upwards from current node to find closest context for a given name.
+   * Search upwards from current node to find closest scope for a given name.
    * @param {Element} root
    * @returns {string | undefined | null}
    */
-  getClosestContextString(root) {
-    let contextString = null;
+  getClosestScopeString(root) {
+    let scopeString = null;
     this.walkParentElements(root, (el) => {
-      contextString = this.getContextBinding(el);
-      if (contextString) {
+      scopeString = this.getScopeBinding(el);
+      if (scopeString) {
         return true;
       }
     });
-    return contextString;
+    return scopeString;
   }
   /**
   * @param {string} key
-  * @returns {{ negatives: number, contextString: string | null, keys: string[] }}
+  * @returns {{ negatives: number, scopeString: string | null, keys: string[] }}
   */
   _parseReference(key) {
     return cached(this._referenceCache, key, () => this._parseReferenceUncached(key));
   }
   /**
    * @param {string} key
-   * @returns {{ negatives: number, contextString: string | null, keys: string[] }}
+   * @returns {{ negatives: number, scopeString: string | null, keys: string[] }}
    */
   _parseReferenceUncached(key) {
     let negatives = 0;
     while (key[negatives] === "!") negatives++;
-    key = key.slice(negatives);
-    let contextString = null;
-    const hash = key.indexOf("#");
-    if (hash !== -1) {
-      contextString = key.slice(0, hash);
-      key = key.slice(hash + 1);
+    const keys = key.slice(negatives).split(".");
+    let scopeString = null;
+    if (keys[0].startsWith("*") || keys[0] === "$app" || keys[0] === "$form") {
+      scopeString = keys.shift() || null;
     }
-    const keys = key.split(".");
-    if (keys[0] === "$form" || keys[0] === "$context") {
-      contextString = /** @type {string} */
-      keys.shift();
-    }
-    return { negatives, contextString, keys };
+    return { negatives, scopeString, keys };
   }
   /**
    * @param {Element} el
@@ -2368,9 +2361,9 @@ var Application = class {
    */
   resolveValue(el, key) {
     if (!key) return null;
-    const { negatives, contextString, keys } = this._parseReference(key);
-    const context = this.resolveContext(el, contextString);
-    let value = dig(context, ...keys);
+    const { negatives, scopeString, keys } = this._parseReference(key);
+    const scope = this.resolveScope(el, scopeString);
+    let value = dig(scope, ...keys);
     if (isRef(value)) value = value.value;
     for (let i = 0; i < negatives; i++) value = !value;
     return value;
@@ -2383,7 +2376,7 @@ var Application = class {
     this.abortController = new AbortController();
     this.rootElement = options.rootElement || this.rootElement || document.documentElement;
     this.formEvents.forEach((evt) => {
-      this.rootElement.addEventListener(evt, this.eventUpdateContext, {
+      this.rootElement.addEventListener(evt, this.eventUpdateScope, {
         signal: this.abortController?.signal
       });
     });
@@ -2481,7 +2474,7 @@ var Application = class {
    * @param {string} name
    */
   _isDownflowAttribute(name) {
-    return name.startsWith("flow-") || name === this.controllerAttribute || name === this.targetAttribute || name === this.contextAttribute;
+    return name.startsWith("flow-") || name === this.controllerAttribute || name === this.targetAttribute || name === this.scopeAttribute;
   }
   /**
    * Batches mutation records and processes them on the next microtask.
@@ -2538,7 +2531,7 @@ var Application = class {
           /** @type {string} */
           record.attributeName
         );
-        if (name === this.controllerAttribute || name === this.contextAttribute) {
+        if (name === this.controllerAttribute || name === this.scopeAttribute) {
           subtreeRoots.add(el);
         } else {
           elements.add(el);
@@ -2924,7 +2917,7 @@ var Application = class {
       if (controllerName) {
         controller = self2.getClosestController(element, controllerName);
       } else {
-        controller = self2.resolveContext(element);
+        controller = self2.resolveScope(element);
       }
       if (eventModifier && evt instanceof KeyboardEvent) {
         shouldCallFunction = false;
@@ -2959,14 +2952,14 @@ var Application = class {
       if (shouldCallFunction && controllerFunction) {
         if (controller) {
           let keys = controllerFunction.split(".");
-          let context = controller;
+          let scope = controller;
           let fnString = controllerFunction;
           if (keys.length > 1) {
             fnString = keys.pop();
-            context = dig(controller, ...keys);
+            scope = dig(controller, ...keys);
           }
-          if (typeof context === "object" && typeof context[fnString] === "function") {
-            context[fnString].call(controller, evt);
+          if (typeof scope === "object" && typeof scope[fnString] === "function") {
+            scope[fnString].call(controller, evt);
           }
         }
       }
@@ -3234,22 +3227,27 @@ var Application = class {
   }
   /**
    * @param {Element} el
-   * @param {string | null | undefined} [contextStr]
+   * @param {string | null | undefined} [scopeStr]
    */
-  resolveContext(el, contextStr) {
+  resolveScope(el, scopeStr) {
     const info = this._bindingInfo.get(el);
-    if (!contextStr) {
-      contextStr = info ? info.context : this.getClosestContextString(el);
+    if (!scopeStr) {
+      scopeStr = info ? info.scope : this.getClosestScopeString(el);
     }
-    if (!contextStr || contextStr === "$context") {
+    if (!scopeStr || scopeStr === "$app") {
       return (
-        /** @type {Application["context"]} */
-        this.context
+        /** @type {Application["state"]} */
+        this.state
       );
     }
-    if (contextStr !== "$form") {
-      const controller = info?.controllers.has(contextStr) ? info.controllers.get(contextStr) : this.getClosestController(el, contextStr);
-      return controller ? controller.context : null;
+    if (scopeStr !== "$form" && scopeStr.startsWith("*")) {
+      scopeStr = scopeStr.slice(1);
+      const controller = info?.controllers.has(scopeStr) ? info.controllers.get(scopeStr) : this.getClosestController(el, scopeStr);
+      return controller ? controller.state : null;
+    }
+    if (scopeStr !== "$form") {
+      console.warn(`downflow: unknown scope "${scopeStr}"`, el);
+      return null;
     }
     const formAttr = el.getAttribute("form");
     const rootNode = (
@@ -3280,24 +3278,18 @@ var Application = class {
    * @param {Element} el
    */
   parseBindings(el) {
-    const bindings = [];
-    const str = el.getAttribute(this.bindAttribute);
-    if (str) {
-      const [property, contextString] = str.split(":");
-      bindings.push({ property, contextString });
+    const str = el.getAttribute(this.bindAttribute)?.trim();
+    if (!str) return [];
+    const { negatives, scopeString, keys } = this._parseReference(str);
+    if (negatives || str.includes("|") || scopeString === "$form" || keys.length === 0) {
+      console.error(`"${str}" is not a supported binding`);
+      return [];
     }
-    for (const name of el.getAttributeNames()) {
-      if (name.startsWith(`${this.bindAttribute}:`)) {
-        const [_, property] = name.split(":");
-        const contextString = el.getAttribute(name);
-        bindings.push({ property, contextString });
-      }
-    }
-    return bindings;
+    return [{ scopeString, property: keys.join(".") }];
   }
   /**
    * Describes everything an element's bindings depend on (its binding
-   * attributes, closest context, and the identity of every controller they
+   * attributes, closest scope, and the identity of every controller they
    * read from) as a string, so we can cheaply tell when they need rebuilding.
    * @param {Element} el
    * @returns {null | { signature: string, info: BindingInfo }}
@@ -3314,20 +3306,23 @@ var Application = class {
           signature += name + ">> " + el.getAttribute(name);
           matched.add(effect2);
           for (const key of effect2.references?.(el) ?? []) {
-            const { contextString } = this._parseReference(key);
-            if (contextString) referenced.add(contextString);
+            const { scopeString } = this._parseReference(key);
+            if (scopeString) referenced.add(scopeString);
           }
           break;
         }
       }
     }
     if (signature.length === 0) return null;
-    const context = this.getClosestContextString(el);
-    signature += `>> context:${context ?? ""}`;
-    if (context) referenced.add(context);
+    const scope = this.getClosestScopeString(el);
+    signature += `>> scope:${scope ?? ""}`;
+    if (scope) referenced.add(scope);
     const controllers = /* @__PURE__ */ new Map();
-    for (const name of referenced) {
-      if (name === "$form" || name === "$context") continue;
+    for (let name of referenced) {
+      if (name === "$form" || name === "$app") continue;
+      if (name.startsWith("*")) {
+        name = name.slice(1);
+      }
       const controller = this.getClosestController(el, name);
       controllers.set(name, controller);
       signature += `>> controller:${name} >> ${controller ? this._idForController(controller) : "none"}`;
@@ -3335,7 +3330,7 @@ var Application = class {
     return {
       signature,
       info: {
-        context,
+        scope,
         controllers,
         // Keep registration order so effects run in the same order as before.
         effects: this._effects.filter((effect2) => matched.has(effect2))
@@ -3458,4 +3453,4 @@ export {
   * @license MIT
   **)
 */
-//# sourceMappingURL=chunk-DJWNTNJB.js.map
+//# sourceMappingURL=chunk-R7AHVN6P.js.map

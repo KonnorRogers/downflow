@@ -3835,7 +3835,7 @@ wa-page::part(menu) {
     
     <link rel="modulepreload" href="/downflow/pull/10/assets/search/pagefind/pagefind.js">
     
-      <link rel="modulepreload" href="/downflow/pull/10/assets/bundles/chunk-DJWNTNJB.js">
+      <link rel="modulepreload" href="/downflow/pull/10/assets/bundles/chunk-R7AHVN6P.js">
     
       <link rel="modulepreload" href="/downflow/pull/10/assets/bundles/chunk-RR3RQRRX.js">
     
@@ -18785,7 +18785,7 @@ was compatible with server rendered views without having to write the same marku
 <p>Almost every library I listed above (besides Stimulus) has an issue with CSP in some form.</p>
 <p>The majority of apps with a dedicated security team will have strict CSPs. CSPs don't fully protect you from XSS and other nastiness, but they do reduce the blast radius. I won't talk about what settings you should have for your CSP, purely because that is a much longer essay, and frankly, I'm not sure I would do it justice.</p>
 <p>Regardless, you have probably tried to use Alpine, or htmx, or DataStar, or any other library in your company's app and hit the issue of &quot;X violates your Content Security Policy.&quot; You're just looking to do some simple DOM manipulation, not have to schedule a meeting with your security team about why they should relax the CSPs for the application.</p>
-<p>This is why <code>downflow</code> doesn't support constructs like <code>flow-context=&quot;{ foo: &quot;bar&quot; }&quot;</code> for defining contexts, because inevitably, you will hit Content Security Policy (CSP) issues because it needs to be evaluated with using either <code>new Function()</code> or using <code>eval()</code>, which most of the above libraries do, and requires a CSP that allows <code>unsafe-eval</code>.</p>
+<p>This is why <code>downflow</code> doesn't support constructs like <code>flow-scope=&quot;{ foo: &quot;bar&quot; }&quot;</code> for defining scopes, because inevitably, you will hit Content Security Policy (CSP) issues because it needs to be evaluated with using either <code>new Function()</code> or using <code>eval()</code>, which most of the above libraries do, and requires a CSP that allows <code>unsafe-eval</code>.</p>
 <p>See:</p>
 <ul>
 <li>DataStar - <a href="https://data-star.dev/reference/security#content-security-policy">https://data-star.dev/reference/security#content-security-policy</a></li>
