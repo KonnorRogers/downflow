@@ -252,13 +252,13 @@ test("Should not abandon the whole walk on errors", async () => {
   const application = start({ rootElement: container });
 
   application.state = {
-    foo: "bar"
-  }
+    foo: "bar",
+  };
 
-  await aTimeout(0)
+  await aTimeout(0);
 
-  assert.equal(document.querySelector("#two").textContent, "bar")
-})
+  assert.equal(document.querySelector("#two").textContent, "bar");
+});
 
 test("Should clean up controllers when the element is removed", async () => {
   const container = await fixture(html`
@@ -272,15 +272,15 @@ test("Should clean up controllers when the element is removed", async () => {
   application.register(
     class Example extends Controller {
       static controllerName = "example";
-    }
+    },
   );
-  await aTimeout(0)
-  assert.equal(application._connectedElements.size, 1)
+  await aTimeout(0);
+  assert.equal(application._connectedElements.size, 1);
 
-  container.innerHTML = ""
-  await aTimeout(0)
-  assert.equal(application._connectedElements.size, 0)
-})
+  container.innerHTML = "";
+  await aTimeout(0);
+  assert.equal(application._connectedElements.size, 0);
+});
 
 test("Should keep the element connected when only one of its controllers is removed", async () => {
   const calls = [];
@@ -296,16 +296,24 @@ test("Should keep the element connected when only one of its controllers is remo
   application.register(
     class A extends Controller {
       static controllerName = "a";
-      connectedCallback() { calls.push("a:connected"); }
-      disconnectedCallback() { calls.push("a:disconnected"); }
-    }
+      connectedCallback() {
+        calls.push("a:connected");
+      }
+      disconnectedCallback() {
+        calls.push("a:disconnected");
+      }
+    },
   );
   application.register(
     class B extends Controller {
       static controllerName = "b";
-      connectedCallback() { calls.push("b:connected"); }
-      disconnectedCallback() { calls.push("b:disconnected"); }
-    }
+      connectedCallback() {
+        calls.push("b:connected");
+      }
+      disconnectedCallback() {
+        calls.push("b:disconnected");
+      }
+    },
   );
   await aTimeout(0);
 
@@ -352,9 +360,13 @@ test("Should disconnect but keep the controller when the element is removed, and
   application.register(
     class Example extends Controller {
       static controllerName = "example";
-      connectedCallback() { calls.push("connected"); }
-      disconnectedCallback() { calls.push("disconnected"); }
-    }
+      connectedCallback() {
+        calls.push("connected");
+      }
+      disconnectedCallback() {
+        calls.push("disconnected");
+      }
+    },
   );
   await aTimeout(0);
 
@@ -386,7 +398,7 @@ test("Should destroy the controller when the flow-controller attribute is remove
   application.register(
     class Example extends Controller {
       static controllerName = "example";
-    }
+    },
   );
   await aTimeout(0);
 
@@ -411,24 +423,26 @@ test("binds to a controller registered after start", async () => {
   application.register(
     class Counter extends Controller {
       static controllerName = "counter";
-      constructor (...args) {
-        super(...args)
+      constructor(...args) {
+        super(...args);
         this.state = {
-          count: 5
-        }
+          count: 5,
+        };
       }
-    }
+    },
   );
   await aTimeout(0);
 
   assert.equal(container.querySelector("span").textContent, "5");
 
-  const controller = application.getController(container.querySelector("div[flow-controller]"), "counter")
+  const controller = application.getController(
+    container.querySelector("div[flow-controller]"),
+    "counter",
+  );
 
-  controller.state.count = 6
+  controller.state.count = 6;
   await aTimeout(0);
   assert.equal(container.querySelector("span").textContent, "6");
-
 });
 
 test("Should not disconnect a controller that is moved within the same task", async () => {

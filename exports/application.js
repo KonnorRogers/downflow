@@ -218,7 +218,7 @@ export class Application {
     this.bindAttribute = "flow-bind";
 
     /** The attribute to use for finding a controller. Defaults to "flow-controller". */
-    this.controllerAttribute = "flow-controller"
+    this.controllerAttribute = "flow-controller";
 
     /**
      * @type {(node: Element) => string | null | undefined}
@@ -230,17 +230,17 @@ export class Application {
     /**
      * The attribute to use for finding a target within a controller. Defaults to "flow-target".
      */
-    this.targetAttribute = "flow-target"
+    this.targetAttribute = "flow-target";
 
     /**
      * The attribute to use for writing `textContent`. Defaults to "flow-text".
      */
-    this.textAttribute = "flow-text"
+    this.textAttribute = "flow-text";
 
     /**
      * The attribute to use for finding actions. Defaults to "flow-action".
      */
-    this.actionAttribute = "flow-action"
+    this.actionAttribute = "flow-action";
 
     /**
      * @type {(node: Element) => string | string[] | null | undefined}
@@ -297,7 +297,7 @@ export class Application {
     /**
      * The attribute for binding an attribute! (how fun is that!). Defaults to "flow-attr"
      */
-    this.attributeBindingAttribute = "flow-attr"
+    this.attributeBindingAttribute = "flow-attr";
 
     /**
      * @type {(node: Element) => null | undefined | string}
@@ -309,7 +309,7 @@ export class Application {
     /**
      * The attribute for binding an attribute! (how fun is that!). Defaults to "flow-attr"
      */
-    this.propertyBindingAttribute = "flow-prop"
+    this.propertyBindingAttribute = "flow-prop";
 
     /**
      * The attribute to use for binding properties. Defaults to "flow-prop".
@@ -422,7 +422,7 @@ export class Application {
      */
     this.filters = {};
 
-    const self = this
+    const self = this;
     /**
      * @type {EffectPlugin[]}
      */
@@ -445,10 +445,12 @@ export class Application {
           return attributeName.includes(self.propertyBindingAttribute);
         },
         references: (el) => {
-          const pairs = this._parsePairs(this.getPropertyBinding(el))
+          const pairs = this._parsePairs(this.getPropertyBinding(el));
 
-          if (!pairs) { return [] }
-          return pairs.map(([, key]) => key)
+          if (!pairs) {
+            return [];
+          }
+          return pairs.map(([, key]) => key);
         },
       },
       {
@@ -458,10 +460,12 @@ export class Application {
           return attributeName.includes(self.attributeBindingAttribute);
         },
         references: (el) => {
-          const pairs = this._parsePairs(this.getAttributeBinding(el))
+          const pairs = this._parsePairs(this.getAttributeBinding(el));
 
-          if (!pairs) { return [] }
-          return pairs.map(([, key]) => key)
+          if (!pairs) {
+            return [];
+          }
+          return pairs.map(([, key]) => key);
         },
       },
     ];
@@ -545,7 +549,9 @@ export class Application {
         const structural = records.filter((r) =>
           r.type === "childList"
             ? hasElement(r.addedNodes) || hasElement(r.removedNodes)
-            : this._isDownflowAttribute(/** @type {string} */ (r.attributeName)),
+            : this._isDownflowAttribute(
+                /** @type {string} */ (r.attributeName),
+              ),
         );
         if (structural.length) this.handleMutations(structural);
       }
@@ -558,19 +564,21 @@ export class Application {
    * @returns {{controllerName: string, target: string}[]}
    */
   parseTargetBinding(node) {
-    let binding = this.getTargetBinding(node)
+    let binding = this.getTargetBinding(node);
 
-    if (!binding) { return [] }
+    if (!binding) {
+      return [];
+    }
 
     if (!Array.isArray(binding)) {
-      binding = [binding]
+      binding = [binding];
     }
 
     // TypeScript doesnt recognize infinity.
-    const parsedBinding = binding.map((str) => str.split(/\s+/)).flat(9999)
+    const parsedBinding = binding.map((str) => str.split(/\s+/)).flat(9999);
 
     if (parsedBinding.length <= 0) {
-      return []
+      return [];
     }
 
     /** @type {{controllerName: string, target: string}[]} */
@@ -722,11 +730,13 @@ export class Application {
   }
 
   /**
-  * @param {string} key
-  * @returns {{ negatives: number, scopeString: string | null, keys: string[] }}
-  */
+   * @param {string} key
+   * @returns {{ negatives: number, scopeString: string | null, keys: string[] }}
+   */
   _parseReference(key) {
-    return cached(this._referenceCache, key, () => this._parseReferenceUncached(key));
+    return cached(this._referenceCache, key, () =>
+      this._parseReferenceUncached(key),
+    );
   }
 
   /**
@@ -1159,7 +1169,7 @@ export class Application {
       ary.push({ controller: inst, name });
     }
 
-    this._syncConnectedElement(element)
+    this._syncConnectedElement(element);
     return { map: map, disconnectedControllers: ary };
   }
 
@@ -1185,10 +1195,10 @@ export class Application {
     }
   }
   /**
-  * Keep the element-level index in sync with controller-level state.
-  * An element is "connected" if at least one of its controllers is connected.
-  * @param {Element} el
-  */
+   * Keep the element-level index in sync with controller-level state.
+   * An element is "connected" if at least one of its controllers is connected.
+   * @param {Element} el
+   */
   _syncConnectedElement(el) {
     const map = this._controllerInstanceMap.get(el);
     let anyConnected = false;
@@ -1254,7 +1264,7 @@ export class Application {
       inst.connectedCallback?.();
     }
 
-    this._syncConnectedElement(el)
+    this._syncConnectedElement(el);
   }
   /** @param {Element} el */
   _reconcileActions(el) {
@@ -1415,13 +1425,13 @@ export class Application {
       if (controllerName === "$app") {
         controller = self.state;
       } else if (controllerName === "$form") {
-        const form = self.getAssociatedForm(element)
+        const form = self.getAssociatedForm(element);
 
         if (form) {
           controller = self._stateForForm(form);
         } else {
-          console.error(element)
-          console.error("No form associated with this element.")
+          console.error(element);
+          console.error("No form associated with this element.");
         }
       } else if (controllerName?.startsWith("$")) {
         // TODO: For when we implement "loop" scopes.
@@ -1443,9 +1453,10 @@ export class Application {
           keyMatches &&
           additionalEventModifiers.every((modifier) => {
             const name = /** @type {keyof typeof modifierSchema} */ (modifier);
-            const prop = /** @type {"ctrlKey" | "altKey" | "metaKey" | "shiftKey"} */ (
-              modifierSchema[name]
-            );
+            const prop =
+              /** @type {"ctrlKey" | "altKey" | "metaKey" | "shiftKey"} */ (
+                modifierSchema[name]
+              );
             return evt[prop];
           });
       }
@@ -1483,15 +1494,15 @@ export class Application {
       target = globalThis[globalTarget];
 
       if (!target) {
-        console.log(element)
+        console.log(element);
         console.error(`"${globalTarget}" does not exist on "globalThis"`);
-        return
+        return;
       }
 
       if (typeof target.addEventListener !== "function") {
-        console.log(element)
+        console.log(element);
         console.error(`${target} does not have an "addEventListener" function`);
-        return
+        return;
       }
     }
 
@@ -1548,7 +1559,9 @@ export class Application {
       for (const el of desired) {
         this._connectTarget(controller, targetName, el);
       }
-      const connected = this._targetConnectionMap.get(controller)?.get(targetName);
+      const connected = this._targetConnectionMap
+        .get(controller)
+        ?.get(targetName);
       for (const el of [...(connected ?? [])]) {
         if (desired.has(el)) continue;
         this._disconnectTarget(controller, targetName, el);
@@ -1573,7 +1586,9 @@ export class Application {
 
     for (const obj of binding) {
       const { controllerName, target: targetName } = obj;
-      if (!controllerName || !targetName) { continue; }
+      if (!controllerName || !targetName) {
+        continue;
+      }
 
       const ownerEl = el.parentElement?.closest(
         `[${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"]`,
@@ -1761,8 +1776,10 @@ export class Application {
    * @param {Element} el
    */
   _effectAttributes(el) {
-    const pairs = this._parsePairs(this.getAttributeBinding(el))
-    if (!pairs) { return }
+    const pairs = this._parsePairs(this.getAttributeBinding(el));
+    if (!pairs) {
+      return;
+    }
     for (const [attr, key] of pairs) {
       const value = this.resolveFiltered(el, key);
 
@@ -1793,7 +1810,7 @@ export class Application {
     }
 
     if (scopeStr !== "$form" && scopeStr.startsWith("*")) {
-      scopeStr = scopeStr.slice(1)
+      scopeStr = scopeStr.slice(1);
 
       const controller = info?.controllers.has(scopeStr)
         ? info.controllers.get(scopeStr)
@@ -1808,7 +1825,7 @@ export class Application {
     }
 
     // `$form`
-    const form = this.getAssociatedForm(el)
+    const form = this.getAssociatedForm(el);
 
     if (form) {
       return this._stateForForm(form);
@@ -1819,9 +1836,11 @@ export class Application {
    * @param {Element} el
    */
   _effectProperties(el) {
-    const pairs = this._parsePairs(this.getPropertyBinding(el))
+    const pairs = this._parsePairs(this.getPropertyBinding(el));
 
-    if (!pairs) { return }
+    if (!pairs) {
+      return;
+    }
 
     for (const [prop, key] of pairs) {
       // @ts-expect-error
@@ -1832,15 +1851,17 @@ export class Application {
   /**
    * @param {Element} el
    */
-  getAssociatedForm (el) {
-    if (!el) { return null }
+  getAssociatedForm(el) {
+    if (!el) {
+      return null;
+    }
 
     const formAttr = el.getAttribute?.("form");
     const rootNode = /** @type {Element} */ (el.getRootNode() || document);
     const form = /** @type {HTMLFormElement | null} */ (
       formAttr ? rootNode.querySelector(`form#${formAttr}`) : el.closest("form")
     );
-    return form
+    return form;
   }
 
   /**
@@ -1854,17 +1875,22 @@ export class Application {
     // - `flow-bind="$app.name"`
     // So we need to be sure we support all the above syntaxes.
     // Start with `flow-bind` attribute. I don't *think* we need to support multiple instances? if we ever do, we can add a `;` delimiter.
-  const str = el.getAttribute(this.bindAttribute)?.trim();
-  if (!str) return [];
+    const str = el.getAttribute(this.bindAttribute)?.trim();
+    if (!str) return [];
 
-  const { negatives, scopeString, keys } = this._parseReference(str);
-  if (negatives || str.includes("|") || scopeString === "$form" || keys.length === 0) {
-    console.error(`"${str}" is not a supported binding`);
-    return [];
+    const { negatives, scopeString, keys } = this._parseReference(str);
+    if (
+      negatives ||
+      str.includes("|") ||
+      scopeString === "$form" ||
+      keys.length === 0
+    ) {
+      console.error(`"${str}" is not a supported binding`);
+      return [];
+    }
+
+    return [{ scopeString, property: keys.join(".") }];
   }
-
-  return [{ scopeString, property: keys.join(".") }];
-}
 
   /**
    * Describes everything an element's bindings depend on (its binding
@@ -1912,7 +1938,7 @@ export class Application {
       if (name === "$form" || name === "$app") continue;
 
       if (name.startsWith("*")) {
-        name = name.slice(1)
+        name = name.slice(1);
       }
 
       const controller = this.getClosestController(el, name);
@@ -1995,11 +2021,13 @@ export class Application {
   }
 
   /**
-  * "disabled:busy aria-label:label" -> [["disabled", "busy"], ["aria-label", "label"]]
-  * @param {string | null | undefined} text
-  */
+   * "disabled:busy aria-label:label" -> [["disabled", "busy"], ["aria-label", "label"]]
+   * @param {string | null | undefined} text
+   */
   _parsePairs(text) {
-    if (!text) { return null }
+    if (!text) {
+      return null;
+    }
 
     return (this.trimFilterWhitespace(text).split(/\s+/) ?? [])
       .filter((pair) => pair.includes(":"))
@@ -2012,25 +2040,25 @@ export class Application {
   /**
    * @param {string} text
    */
-  trimFilterWhitespace (text) {
-    return text?.replace(/\s*\|\s*/g, "|").trim()
+  trimFilterWhitespace(text) {
+    return text?.replace(/\s*\|\s*/g, "|").trim();
   }
   /**
-  * @param {Element} el
-  * @param {string} binding - e.g. "name|trim|upcase"
-  */
+   * @param {Element} el
+   * @param {string} binding - e.g. "name|trim|upcase"
+   */
   resolveFiltered(el, binding) {
     const [key, ...filters] = binding.split("|").map((s) => s.trim());
 
-    let value = this.resolveValue(el, key)
+    let value = this.resolveValue(el, key);
     for (const filter of filters) {
       // @ts-expect-error
       const filterFunction = this.filters[filter];
       if (typeof filterFunction === "function") {
-        value = filterFunction(value)
+        value = filterFunction(value);
       }
     }
-    return value
+    return value;
   }
 }
 
@@ -2072,7 +2100,6 @@ class ClearableWeakMap {
     return this.#wm.delete(key);
   }
 
-
   /**
    * @param {K} key
    */
@@ -2080,14 +2107,12 @@ class ClearableWeakMap {
     return this.#wm.get(key);
   }
 
-
   /**
    * @param {K} key
    */
   has(key) {
     return this.#wm.has(key);
   }
-
 
   /**
    * @param {K} key

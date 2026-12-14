@@ -13,18 +13,16 @@ test("Should properly bind attributes", async () => {
   assert.equal(el.getAttribute("value"), "bar");
 });
 
-
 test("Should properly bind attributes with negatives", async () => {
   const application = start();
   application.state = {
-    isOpen: false
+    isOpen: false,
   };
 
-  const el = await fixture(html`<div flow-attr="hidden:!isOpen"></div>`)
+  const el = await fixture(html`<div flow-attr="hidden:!isOpen"></div>`);
   assert.equal(el.hasAttribute("hidden"), true);
 
-
-  application.state.isOpen = true
-  await aTimeout(0)
+  application.state.isOpen = true;
+  await aTimeout(0);
   assert.equal(el.hasAttribute("hidden"), false);
 });

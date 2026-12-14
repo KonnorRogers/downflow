@@ -11,10 +11,10 @@ setup(() => {
 test("Should properly listen for events", async () => {
   const application = start();
 
-  const spy = Sinon.spy()
+  const spy = Sinon.spy();
   application.state = {
-    call: spy
-  }
+    call: spy,
+  };
 
   const el = await fixture(html`<input flow-action="input#call" />`);
   el.click();
@@ -24,45 +24,49 @@ test("Should properly listen for events", async () => {
     type: word,
   });
   await aTimeout(1);
-  assert.equal(spy.callCount, 3)
+  assert.equal(spy.callCount, 3);
 });
 
 test("Should properly listen for events on window", async () => {
   const application = start();
 
-  const spy = Sinon.spy()
+  const spy = Sinon.spy();
   application.state = {
-    call: spy
-  }
+    call: spy,
+  };
 
-  const el = await fixture(html`<input flow-action="keydown.esc@window#call" />`);
+  const el = await fixture(
+    html`<input flow-action="keydown.esc@window#call" />`,
+  );
 
   el.click();
   el.focus();
   await sendKeys({
-    press: "Escape"
+    press: "Escape",
   });
   await aTimeout(1);
-  assert.equal(spy.callCount, 1)
+  assert.equal(spy.callCount, 1);
 });
 
 test("Should properly listen to modifiers", async () => {
   const application = start();
 
-  const spy = Sinon.spy()
+  const spy = Sinon.spy();
   application.state = {
-    call: spy
-  }
+    call: spy,
+  };
 
-  const el = await fixture(html`<input flow-action="keydown.shift+esc@window#call" />`);
+  const el = await fixture(
+    html`<input flow-action="keydown.shift+esc@window#call" />`,
+  );
 
   el.click();
   el.focus();
   await sendKeys({
-    press: "Shift+Escape"
+    press: "Shift+Escape",
   });
   await aTimeout(1);
-  assert.equal(spy.callCount, 1)
+  assert.equal(spy.callCount, 1);
 });
 
 test("$app actions ignore flow-scope", async () => {

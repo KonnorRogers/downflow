@@ -257,8 +257,8 @@ export class ActionParser {
       }
 
       if (scanner.peek(1) === "#") {
-        globalTarget += scanner.pop()
-        return globalTarget
+        globalTarget += scanner.pop();
+        return globalTarget;
       }
 
       globalTarget += scanner.pop();

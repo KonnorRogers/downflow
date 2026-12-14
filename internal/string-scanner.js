@@ -49,7 +49,7 @@ export class StringScanner {
     let str = "";
 
     for (let i = 1; i <= distance; i++) {
-      const char = this.input[this.cursor + i]
+      const char = this.input[this.cursor + i];
 
       if (char == null) {
         break;
