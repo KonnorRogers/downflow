@@ -378,6 +378,11 @@ export class Application {
       },
       select: /** @param {Element} el */ (el) => {
         const element = /** @type {HTMLSelectElement} */ (el);
+
+        if (!element.multiple) {
+          return element.value
+        }
+
         return Array.from(element.selectedOptions, (o) => o.value);
       },
       default: (element) => {
@@ -414,7 +419,8 @@ export class Application {
         return;
       }
 
-      this.updateBindingsForElement(target);
+      this._writeState(target)
+      this._syncFormState(target);
     };
 
     /**
@@ -423,6 +429,37 @@ export class Application {
     this.filters = {};
 
     const self = this;
+
+    /** @param {Event} e */
+    this.eventResetForm = (e) => {
+      const form = /** @type {HTMLFormElement} */ (e.target);
+
+      // "reset" fires BEFORE the values are restored, so wait a tick.
+      setTimeout(() => {
+        if (!this.started || e.defaultPrevented) return;
+
+        for (const el of form.elements) {
+          if (el.hasAttribute(this.bindAttribute)) {
+            const input = /** @type {HTMLInputElement} */ (el);
+            const target = this._bindingTarget(el);
+
+            // _writeState skips unchecked radios, so handle a group with no default.
+            const noRadioChecked =
+              input.type === "radio" &&
+              !Array.from(form.elements).some((other) => {
+                const o = /** @type {HTMLInputElement} */ (other);
+                return o.name === input.name && o.checked;
+              });
+
+            if (noRadioChecked && target) target.obj[target.key] = null;
+            else this._writeState(el);
+          }
+
+          this._syncFormState(el); // keeps $form correct too
+        }
+      });
+    };
+
     /**
      * @type {EffectPlugin[]}
      */
@@ -468,46 +505,16 @@ export class Application {
           return pairs.map(([, key]) => key);
         },
       },
+      {
+        name: "__downflow__bind",
+        run: (el) => this._effectBind(el),
+        match: (name) => name === this.bindAttribute,
+        references: (el) => {
+          const key = el.getAttribute(this.bindAttribute)?.trim();
+          return key ? [key] : [];
+        },
+      },
     ];
-  }
-
-  // This function is purposely *not* run as part of an effect.
-  /**
-   * @param {Element} el
-   */
-  updateBindingsForElement(el) {
-    // Most elements have no attributes downflow cares about; skip the parsing.
-    if (!el.hasAttributes()) return;
-
-    const bindings = this.parseBindings(el);
-
-    bindings.forEach((binding) => {
-      const scope = this.resolveScope(el, binding.scopeString);
-      const keys = binding.property.split(".");
-      const finalKey = keys.pop();
-      const obj = dig_p(scope, ...keys);
-
-      if (finalKey && obj) {
-        // @ts-expect-error
-        obj[finalKey] = this._readFormControl(el);
-      }
-    });
-
-    // Bindings for `$form`
-    // @ts-expect-error
-    const name = el.name;
-    if (!name) {
-      return;
-    }
-
-    // @ts-expect-error
-    const form = el?.form;
-
-    if (!form) {
-      return;
-    }
-
-    this._stateForForm(form)[name] = this._readFormControl(el); // reactive WRITE
   }
 
   get state() {
@@ -790,6 +797,10 @@ export class Application {
       });
     });
 
+    this.rootElement.addEventListener("reset", this.eventResetForm, {
+      signal: this.abortController.signal,
+    });
+
     if (!this.started) {
       this._observe();
       this.started = true;
@@ -1016,10 +1027,12 @@ export class Application {
     // Anything cached about this element's ancestors may be stale now; it is
     // rebuilt by `_reconcileBindings` below.
     this._bindingInfo.delete(el);
-    this.updateBindingsForElement(el);
+    this._syncFormState(el)
     this._reconcileControllers(el); // desired flow-controller names vs connected
     this._reconcileActions(el); // desired action sources vs listener map
     this._reconcileBindings(el); // rebind only if a binding changed
+
+    if (el.hasAttribute(this.bindAttribute)) { this._effectBind(el); }
   }
 
   /**
@@ -2059,6 +2072,78 @@ export class Application {
       }
     }
     return value;
+  }
+
+  /** @param {Element} el */
+  _bindingTarget(el) {
+    const [binding] = this.parseBindings(el);
+    if (!binding) return null;
+
+    const keys = binding.property.split(".");
+    const key = /** @type {string} */ (keys.pop());
+    const obj = /** @type {any} */ (
+      dig_p(this.resolveScope(el, binding.scopeString), ...keys)
+    );
+    return obj ? { obj, key } : null;
+  }
+
+  /** @param {Element} el */
+  _effectBind(el) {
+    const target = this._bindingTarget(el);
+    if (!target) return;
+
+    const value = target.obj[target.key];
+    if (value === undefined) this._writeState(el); // seed from the HTML
+    else this._writeControl(el, value);
+  }
+
+  /** @param {Element} el */
+  _writeState(el) {
+    const target = this._bindingTarget(el);
+    if (!target) return;
+
+    const { obj, key } = target;
+    const input = /** @type {HTMLInputElement} */ (el);
+
+    if (input.type === "radio") {
+      if (input.checked) obj[key] = input.value;
+    } else if (input.type === "checkbox" && Array.isArray(obj[key])) {
+      const others = obj[key].filter((v) => v !== input.value);
+      obj[key] = input.checked ? [...others, input.value] : others;
+    } else {
+      obj[key] = this._readFormControl(el);
+    }
+  }
+
+  /**
+  * @param {Element} el
+  * @param {unknown} value
+  */
+  _writeControl(el, value) {
+    const input = /** @type {HTMLInputElement} */ (el);
+
+    if (input.type === "radio") {
+      input.checked = input.value === String(value);
+    } else if (input.type === "checkbox") {
+      input.checked = Array.isArray(value)
+        ? value.includes(input.value)
+        : Boolean(value);
+    } else if (el instanceof HTMLSelectElement && el.multiple) {
+      for (const option of el.options) {
+        option.selected = Array.isArray(value) && value.includes(option.value);
+      }
+    } else if (input.type !== "file") {
+      const next = value == null ? "" : String(value);
+      if (input.value !== next) input.value = next; // keeps the cursor in place
+    }
+
+    this._syncFormState(el);
+  }
+
+  /** @param {Element} el */
+  _syncFormState(el) {
+    const { name, form } = /** @type {HTMLInputElement} */ (el);
+    if (name && form) this._stateForForm(form)[name] = this._readFormControl(el);
   }
 }
 
