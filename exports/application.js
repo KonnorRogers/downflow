@@ -380,7 +380,7 @@ export class Application {
         const element = /** @type {HTMLSelectElement} */ (el);
 
         if (!element.multiple) {
-          return element.value
+          return element.value;
         }
 
         return Array.from(element.selectedOptions, (o) => o.value);
@@ -419,7 +419,7 @@ export class Application {
         return;
       }
 
-      this._writeState(target)
+      this._writeState(target);
       this._syncFormState(target);
     };
 
@@ -1027,12 +1027,14 @@ export class Application {
     // Anything cached about this element's ancestors may be stale now; it is
     // rebuilt by `_reconcileBindings` below.
     this._bindingInfo.delete(el);
-    this._syncFormState(el)
+    this._syncFormState(el);
     this._reconcileControllers(el); // desired flow-controller names vs connected
     this._reconcileActions(el); // desired action sources vs listener map
     this._reconcileBindings(el); // rebind only if a binding changed
 
-    if (el.hasAttribute(this.bindAttribute)) { this._effectBind(el); }
+    if (el.hasAttribute(this.bindAttribute)) {
+      this._effectBind(el);
+    }
   }
 
   /**
@@ -2093,7 +2095,8 @@ export class Application {
     if (!target) return;
 
     const value = target.obj[target.key];
-    if (value === undefined) this._writeState(el); // seed from the HTML
+    if (value === undefined)
+      this._writeState(el); // seed from the HTML
     else this._writeControl(el, value);
   }
 
@@ -2116,9 +2119,9 @@ export class Application {
   }
 
   /**
-  * @param {Element} el
-  * @param {unknown} value
-  */
+   * @param {Element} el
+   * @param {unknown} value
+   */
   _writeControl(el, value) {
     const input = /** @type {HTMLInputElement} */ (el);
 
@@ -2143,7 +2146,8 @@ export class Application {
   /** @param {Element} el */
   _syncFormState(el) {
     const { name, form } = /** @type {HTMLInputElement} */ (el);
-    if (name && form) this._stateForForm(form)[name] = this._readFormControl(el);
+    if (name && form)
+      this._stateForForm(form)[name] = this._readFormControl(el);
   }
 }
 
