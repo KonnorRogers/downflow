@@ -1,7 +1,7 @@
 import {
   Application,
   Controller
-} from "./chunk-OWKS5SV4.js";
+} from "./chunk-UGYOOV2P.js";
 import {
   __publicField
 } from "./chunk-RR3RQRRX.js";

@@ -2339,11 +2339,15 @@ var Application = class {
     return scopeString;
   }
   /**
-  * @param {string} key
-  * @returns {{ negatives: number, scopeString: string | null, keys: string[] }}
-  */
+   * @param {string} key
+   * @returns {{ negatives: number, scopeString: string | null, keys: string[] }}
+   */
   _parseReference(key) {
-    return cached(this._referenceCache, key, () => this._parseReferenceUncached(key));
+    return cached(
+      this._referenceCache,
+      key,
+      () => this._parseReferenceUncached(key)
+    );
   }
   /**
    * @param {string} key
@@ -2725,10 +2729,10 @@ var Application = class {
     }
   }
   /**
-  * Keep the element-level index in sync with controller-level state.
-  * An element is "connected" if at least one of its controllers is connected.
-  * @param {Element} el
-  */
+   * Keep the element-level index in sync with controller-level state.
+   * An element is "connected" if at least one of its controllers is connected.
+   * @param {Element} el
+   */
   _syncConnectedElement(el) {
     const map = this._controllerInstanceMap.get(el);
     let anyConnected = false;
@@ -3399,9 +3403,9 @@ var Application = class {
     return id;
   }
   /**
-  * "disabled:busy aria-label:label" -> [["disabled", "busy"], ["aria-label", "label"]]
-  * @param {string | null | undefined} text
-  */
+   * "disabled:busy aria-label:label" -> [["disabled", "busy"], ["aria-label", "label"]]
+   * @param {string | null | undefined} text
+   */
   _parsePairs(text) {
     if (!text) {
       return null;
@@ -3418,9 +3422,9 @@ var Application = class {
     return text?.replace(/\s*\|\s*/g, "|").trim();
   }
   /**
-  * @param {Element} el
-  * @param {string} binding - e.g. "name|trim|upcase"
-  */
+   * @param {Element} el
+   * @param {string} binding - e.g. "name|trim|upcase"
+   */
   resolveFiltered(el, binding) {
     const [key, ...filters] = binding.split("|").map((s) => s.trim());
     let value = this.resolveValue(el, key);
@@ -3500,4 +3504,4 @@ export {
   * @license MIT
   **)
 */
-//# sourceMappingURL=chunk-OWKS5SV4.js.map
+//# sourceMappingURL=chunk-UGYOOV2P.js.map
