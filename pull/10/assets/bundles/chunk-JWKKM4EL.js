@@ -3477,7 +3477,8 @@ var Application = class {
     const target = this._bindingTarget(el);
     if (!target) return;
     const value = target.obj[target.key];
-    if (value === void 0) this._writeState(el);
+    if (value === void 0)
+      this._writeState(el);
     else this._writeControl(el, value);
   }
   /** @param {Element} el */
@@ -3499,9 +3500,9 @@ var Application = class {
     }
   }
   /**
-  * @param {Element} el
-  * @param {unknown} value
-  */
+   * @param {Element} el
+   * @param {unknown} value
+   */
   _writeControl(el, value) {
     const input = (
       /** @type {HTMLInputElement} */
@@ -3527,7 +3528,8 @@ var Application = class {
       /** @type {HTMLInputElement} */
       el
     );
-    if (name && form) this._stateForForm(form)[name] = this._readFormControl(el);
+    if (name && form)
+      this._stateForForm(form)[name] = this._readFormControl(el);
   }
 };
 function hasElement(nodes) {
@@ -3597,4 +3599,4 @@ export {
   * @license MIT
   **)
 */
-//# sourceMappingURL=chunk-ZGFX72WQ.js.map
+//# sourceMappingURL=chunk-JWKKM4EL.js.map
