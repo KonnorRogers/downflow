@@ -403,6 +403,11 @@ export class Application {
 
     this._formState = new WeakMap();
 
+    /** Forms between their "reset" event and our sync for 2 way binding
+      * @type {WeakSet<HTMLFormElement>}
+      */
+    this._resettingForms = new WeakSet();
+
     /**
      * These are events to listen for that affect 2 way binding.
      */
@@ -434,8 +439,12 @@ export class Application {
     this.eventResetForm = (e) => {
       const form = /** @type {HTMLFormElement} */ (e.target);
 
+      // Add the form so we can make sure we don't accidentally overwrite while its resetting.
+      this._resettingForms.add(form);
+
       // "reset" fires BEFORE the values are restored, so wait a tick.
       setTimeout(() => {
+        this._resettingForms.delete(form);
         if (!this.started || e.defaultPrevented) return;
 
         for (const el of form.elements) {
@@ -1332,13 +1341,20 @@ export class Application {
   targetsForController(controller, targetName) {
     const { element, controllerName } = controller;
 
-    const selector = `[${CSS.escape(this.targetAttribute)}~="${CSS.escape(controllerName)}.${CSS.escape(targetName)}"]`;
+    const targetSelector = `
+      [${CSS.escape(this.targetAttribute)}~="${CSS.escape(controllerName)}.${CSS.escape(targetName)}"],
+      [${CSS.escape(this.targetAttribute)}~="*${CSS.escape(controllerName)}.${CSS.escape(targetName)}"]
+  `;
 
-    return Array.from(element.querySelectorAll(selector)).filter(
-      (target) =>
-        target.parentElement?.closest(
-          `[${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"]`,
-        ) === element,
+    const controllerSelector = `
+      [${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"],
+      [${CSS.escape(this.controllerAttribute)}~="*${CSS.escape(controllerName)}"]
+    `
+
+    return Array.from(element.querySelectorAll(targetSelector)).filter(
+      (target) => {
+        return target.parentElement?.closest(controllerSelector) === element
+      }
     );
   }
 
@@ -1454,7 +1470,15 @@ export class Application {
         // The controller may not always be at the element level. We need to search for its closest parent controller, we use closest on the target *IN CASE* the controller is defined on the current element.
         controller = self.getClosestController(element, controllerName);
       } else {
-        controller = self.resolveScope(element);
+        const scopeStr = self.getClosestScopeString(element);
+        if (scopeStr?.startsWith("*")) {
+          const instance = self.getClosestController(element, scopeStr.slice(1));
+          const name = controllerFunction?.split(".")[0];
+          // instance first, then its state
+          controller = (instance && name && name in instance) ? instance : instance?.state;
+        } else {
+          controller = self.resolveScope(element);
+        }
       }
 
       if (eventModifier && evt instanceof KeyboardEvent) {
@@ -2091,13 +2115,20 @@ export class Application {
 
   /** @param {Element} el */
   _effectBind(el) {
+    const form = /** @type {HTMLInputElement} */ (el).form;
+
+    if (form && this._resettingForms.has(form)) { return };
+
     const target = this._bindingTarget(el);
+
     if (!target) return;
 
     const value = target.obj[target.key];
-    if (value === undefined)
+    if (value === undefined) {
       this._writeState(el); // seed from the HTML
-    else this._writeControl(el, value);
+    } else {
+      this._writeControl(el, value);
+    }
   }
 
   /** @param {Element} el */
