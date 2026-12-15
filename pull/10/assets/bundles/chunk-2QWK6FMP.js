@@ -1789,6 +1789,9 @@ var ActionParser = class {
    */
   findControllerName(scanner) {
     let controllerName = "";
+    if (scanner.currentCharacter === "*") {
+      scanner.pop();
+    }
     if (scanner.currentCharacter + scanner.peek() !== "->" && scanner.currentCharacter !== "#") {
       return Error(`Expected "->" or "#"`);
     }
@@ -2092,6 +2095,7 @@ var Application = class {
     this.effectScheduler = new EffectScheduler((fn) => this.flushChanges(fn));
     this._bindingScopes = /* @__PURE__ */ new Map();
     this._formState = /* @__PURE__ */ new WeakMap();
+    this._resettingForms = /* @__PURE__ */ new WeakSet();
     this.formEvents = ["change", "input"];
     this.eventUpdateScope = (e) => {
       const target = (
@@ -2111,7 +2115,9 @@ var Application = class {
         /** @type {HTMLFormElement} */
         e.target
       );
+      this._resettingForms.add(form);
       setTimeout(() => {
+        this._resettingForms.delete(form);
         if (!this.started || e.defaultPrevented) return;
         for (const el of form.elements) {
           if (el.hasAttribute(this.bindAttribute)) {
@@ -2861,11 +2867,18 @@ var Application = class {
    */
   targetsForController(controller, targetName) {
     const { element, controllerName } = controller;
-    const selector = `[${CSS.escape(this.targetAttribute)}~="${CSS.escape(controllerName)}.${CSS.escape(targetName)}"]`;
-    return Array.from(element.querySelectorAll(selector)).filter(
-      (target) => target.parentElement?.closest(
-        `[${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"]`
-      ) === element
+    const targetSelector = `
+      [${CSS.escape(this.targetAttribute)}~="${CSS.escape(controllerName)}.${CSS.escape(targetName)}"],
+      [${CSS.escape(this.targetAttribute)}~="*${CSS.escape(controllerName)}.${CSS.escape(targetName)}"]
+  `;
+    const controllerSelector = `
+      [${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"],
+      [${CSS.escape(this.controllerAttribute)}~="*${CSS.escape(controllerName)}"]
+    `;
+    return Array.from(element.querySelectorAll(targetSelector)).filter(
+      (target) => {
+        return target.parentElement?.closest(controllerSelector) === element;
+      }
     );
   }
   /**
@@ -2957,7 +2970,14 @@ var Application = class {
       } else if (controllerName) {
         controller = self2.getClosestController(element, controllerName);
       } else {
-        controller = self2.resolveScope(element);
+        const scopeStr = self2.getClosestScopeString(element);
+        if (scopeStr?.startsWith("*")) {
+          const instance = self2.getClosestController(element, scopeStr.slice(1));
+          const name = controllerFunction?.split(".")[0];
+          controller = instance && name && name in instance ? instance : instance?.state;
+        } else {
+          controller = self2.resolveScope(element);
+        }
       }
       if (eventModifier && evt instanceof KeyboardEvent) {
         const expected = keymapSchema[eventModifier] ?? eventModifier;
@@ -3474,12 +3494,22 @@ var Application = class {
   }
   /** @param {Element} el */
   _effectBind(el) {
+    const form = (
+      /** @type {HTMLInputElement} */
+      el.form
+    );
+    if (form && this._resettingForms.has(form)) {
+      return;
+    }
+    ;
     const target = this._bindingTarget(el);
     if (!target) return;
     const value = target.obj[target.key];
-    if (value === void 0)
+    if (value === void 0) {
       this._writeState(el);
-    else this._writeControl(el, value);
+    } else {
+      this._writeControl(el, value);
+    }
   }
   /** @param {Element} el */
   _writeState(el) {
@@ -3599,4 +3629,4 @@ export {
   * @license MIT
   **)
 */
-//# sourceMappingURL=chunk-JWKKM4EL.js.map
+//# sourceMappingURL=chunk-2QWK6FMP.js.map

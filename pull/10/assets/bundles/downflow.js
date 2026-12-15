@@ -1,7 +1,7 @@
 import {
   Application,
   Controller
-} from "./chunk-JWKKM4EL.js";
+} from "./chunk-2QWK6FMP.js";
 import "./chunk-RR3RQRRX.js";
 export {
   Application,
