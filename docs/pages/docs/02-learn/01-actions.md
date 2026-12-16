@@ -46,9 +46,9 @@ flow-action="submit->foo#doThing"
 
 Otherwise, `click#doThing` will always use the current "scope"
 
-There are 2 "keywords" in downflow for scopes.
+There are 3 "keywords" in downflow for scopes.
 
-`$app` and `$form`. Everything else is bare names.
+`$app`, `$form`, and `$formFields`. Everything else is bare names.
 
 ## Nested functions
 

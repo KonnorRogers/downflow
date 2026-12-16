@@ -8,7 +8,7 @@ Every keystroke writes to `application.state.name`.
 
 ## Show it somewhere
 
-`flow-bind` only writes. Pair it with `flow-text` to show the value back.
+`flow-bind` is two-way binding and will overwrite when it writes.
 
 {% set html %}
 <div style="display: grid; gap: 2rem;">
@@ -50,7 +50,7 @@ Writes to the `settings` controller's `state.theme`.
 
 ## Overriding where it writes
 
-Add `:$app`, `:$form`, or `:*<controller_name>` after the key to send a binding somewhere other than the current `flow-scope`, without changing the attribute on a parent element.
+Add `:$app`, `:$formFields`, or `:*<controller_name>` after the key to send a binding somewhere other than the current `flow-scope`, without changing the attribute on a parent element.
 
 ```html
 <div flow-controller="settings" flow-scope="*settings">

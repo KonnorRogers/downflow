@@ -1,7 +1,7 @@
 ---
 ---
 
-A filter transforms a value on its way to the page. Register one on `application.filters`, then pipe `flow-text` through your filter with `|`.
+A filter transforms a value on its way to the page. Register one on `application.filters`, then pipe `flow-text|flow-prop|flow-attr`.  through your filter with `|`. `flow-bind` is not supported.
 
 {% set html %}
 <script type="module">
@@ -17,7 +17,7 @@ A filter transforms a value on its way to the page. Register one on `application
 </script>
 <form>
   <input name="name">
-  <p flow-text="$form.name | displayName"></p>
+  <p flow-text="$formFields.name | displayName"></p>
 </form>
 {% endset %}
 

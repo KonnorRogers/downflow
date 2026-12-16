@@ -16,7 +16,7 @@ test("Should properly pass along filters", async () => {
   const form = await fixture(html`
     <form>
       <input name="name" />
-      <output flow-text="$form.name | displayName"></output>
+      <output flow-text="$formFields.name | displayName"></output>
     </form>
   `);
 

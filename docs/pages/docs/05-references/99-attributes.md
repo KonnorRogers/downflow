@@ -37,9 +37,9 @@ Sets a DOM attribute on an element. The value is `attribute:key`.
 <input flow-attr="value:foo">
 ```
 
-Reads `foo` off your state and sets it as the `value` attribute. If `foo` is `null` or `undefined`, downflow removes the attribute instead of writing `"null"` onto the page.
+Reads `foo` off your state and sets it as the `value` attribute. If `foo` is `null`, `undefined`, or `false`, downflow removes the attribute instead of writing `"null"` onto the page.
 
-Attributes are always strings. Set a boolean off with `flow-attr` and you get the string `"false"` sitting in the DOM, which HTML still treats as present. For real booleans, use `flow-prop`.
+Attributes are always strings. Set a boolean off with `flow-attr` and you get the string `""` sitting in the DOM, which HTML still treats as present.
 
 ## flow-prop
 
@@ -74,6 +74,7 @@ By default, `flow-text`, `flow-attr`, and `flow-prop` read from `application.sta
 `flow-scope` takes one of:
 
 - `$form`: the closest `<form>` ancestor, or a form referenced by a `form="id"` attribute. See [Forms]({{ "/docs/learn/forms/" | url }}).
+- `$formFields`: A reactive state of fields attached to `$form`. See [Forms]({{ "/docs/learn/forms/" | url }}).
 - `$app`: `application.state`, no matter what.
 - `*<controller_name>` where the closest ancestor with that name in its `flow-controller` attribute, reading that controller's own `state`.
 
@@ -100,7 +101,7 @@ Sometimes you want one binding to ignore the `flow-scope` around it. Prefix the 
 <!-- reads the "counter" controller's state.count directly -->
 ```
 
-`$form.key` and `$app.key` work the same way for reaching the form or the app root. `*controllerName.key` reaches straight into a named controller's `state`
+`$formFields.key` and `$app.key` work the same way for reaching the form or the app root. `*controllerName.key` reaches straight into a named controller's `state`
 
 ## flow-controller
 

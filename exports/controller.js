@@ -130,6 +130,15 @@ export class Controller {
     return new FormData(form);
   }
 
+  get formState() {
+    const form = this.form
+    if (form) {
+      return this.application._fieldsForForm(this.form);
+    }
+
+    return null
+  }
+
   initialize() {}
   // Should we support connect / disconnect shorthand??
   // connect () {}

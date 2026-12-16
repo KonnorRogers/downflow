@@ -425,7 +425,7 @@ export class Application {
       }
 
       this._writeState(target);
-      this._syncFormState(target);
+      this._syncFormFields(target);
     };
 
     /**
@@ -464,7 +464,7 @@ export class Application {
             else this._writeState(el);
           }
 
-          this._syncFormState(el); // keeps $form correct too
+          this._syncFormFields(el); // keeps $form correct too
         }
       });
     };
@@ -622,7 +622,7 @@ export class Application {
   /**
    * @param {HTMLFormElement} form
    */
-  _stateForForm(form) {
+  _fieldsForForm(form) {
     let state = this._formState.get(form);
     if (!state) {
       state = reactive({});
@@ -768,8 +768,14 @@ export class Application {
 
     const keys = key.slice(negatives).split(".");
     let scopeString = null;
-    if (keys[0].startsWith("*") || keys[0] === "$app" || keys[0] === "$form") {
+    if (keys[0].startsWith("*") || keys[0].startsWith("$")) {
       scopeString = keys.shift() || null;
+    }
+
+    if (scopeString === "$form") {
+      console.warn(
+        `downflow: "$form" is the form element. Read field values with "$formFields.${keys.slice(1).join(".")}"`,
+      );
     }
 
     return { negatives, scopeString, keys };
@@ -1039,7 +1045,7 @@ export class Application {
     // Anything cached about this element's ancestors may be stale now; it is
     // rebuilt by `_reconcileBindings` below.
     this._bindingInfo.delete(el);
-    this._syncFormState(el);
+    this._syncFormFields(el);
     this._reconcileControllers(el); // desired flow-controller names vs connected
     this._reconcileActions(el); // desired action sources vs listener map
     this._reconcileBindings(el); // rebind only if a binding changed
@@ -1458,10 +1464,12 @@ export class Application {
       if (controllerName === "$app") {
         controller = self.state;
       } else if (controllerName === "$form") {
+        controller = self.getAssociatedForm(element);
+      } else if (controllerName === "$formState") {
         const form = self.getAssociatedForm(element);
 
         if (form) {
-          controller = self._stateForForm(form);
+          controller = self._fieldsForForm(form);
         } else {
           console.error(element);
           console.error("No form associated with this element.");
@@ -1860,7 +1868,7 @@ export class Application {
       return controller ? controller.state : null;
     }
 
-    if (scopeStr !== "$form") {
+    if (scopeStr !== "$form" && scopeStr !== "$formFields") {
       console.warn(`downflow: unknown scope "${scopeStr}"`, el);
       return null;
     }
@@ -1868,8 +1876,14 @@ export class Application {
     // `$form`
     const form = this.getAssociatedForm(el);
 
-    if (form) {
-      return this._stateForForm(form);
+    if (scopeStr === "$form") {
+      return form
+    }
+
+    if (scopeStr === "$formFields") {
+      if (form) {
+        return this._fieldsForForm(form);
+      }
     }
   }
 
@@ -2176,14 +2190,14 @@ export class Application {
       if (input.value !== next) input.value = next; // keeps the cursor in place
     }
 
-    this._syncFormState(el);
+    this._syncFormFields(el);
   }
 
   /** @param {Element} el */
-  _syncFormState(el) {
+  _syncFormFields(el) {
     const { name, form } = /** @type {HTMLInputElement} */ (el);
     if (name && form)
-      this._stateForForm(form)[name] = this._readFormControl(el);
+      this._fieldsForForm(form)[name] = this._readFormControl(el);
   }
 }
 

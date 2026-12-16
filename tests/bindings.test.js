@@ -218,7 +218,7 @@ test("Support flow-bind=name:$app.key", async () => {
   application.state = {};
 
   const form = await fixture(
-    html`<form flow-scope="$form"><input value="Ann" flow-bind="$app.name" /></form>`,
+    html`<form flow-scope="$formFields"><input value="Ann" flow-bind="$app.name" /></form>`,
   );
 
   assert.equal(form.querySelector("input").value, "Ann");

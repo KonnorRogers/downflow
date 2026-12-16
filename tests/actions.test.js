@@ -80,10 +80,37 @@ test("$app actions ignore flow-scope", async () => {
 
   const el = await fixture(html`
     <div flow-scope="*missing">
-      <button flow-action="click->$app#doThing">Go</button>
+      <form flow-action="submit->$app#doThing">
+        <button>Submit</button>
+      </form>
     </div>
   `);
 
+  el.addEventListener("submit", (e) => e.preventDefault())
   el.querySelector("button").click();
+  await aTimeout(1)
+  assert.equal(calls, 1);
+});
+
+test("$form actions ignore flow-scope", async () => {
+  const application = start();
+  let calls = 0;
+
+  const el = await fixture(html`
+    <div flow-scope="*missing">
+      <form flow-action="submit->$form#doThing">
+        <button>Submit</button>
+      </form>
+    </div>
+  `);
+
+  el.querySelector("form").doThing = () => {
+    console.log("do thing")
+    calls += 1
+  }
+  el.addEventListener("submit", (e) => e.preventDefault())
+
+  el.querySelector("button").click();
+  await aTimeout(1)
   assert.equal(calls, 1);
 });

@@ -35,7 +35,7 @@ test("Should properly handle form states", async () => {
   const form = await fixture(
     html`<form>
       <input name="foo" />
-      <span flow-scope="$form" flow-text="foo"></span>
+      <span flow-scope="$formFields" flow-text="foo"></span>
     </form>`,
   );
 
@@ -53,7 +53,7 @@ test("Should properly handle form scopes in the value", async () => {
   const form = await fixture(
     html`<form>
       <input name="foo" />
-      <span flow-text="$form.foo"></span>
+      <span flow-text="$formFields.foo"></span>
     </form>`,
   );
 
@@ -74,7 +74,7 @@ test("Should properly handle busting using $app", async () => {
   const form = await fixture(
     html`<form>
       <input name="foo" />
-      <span flow-scope="$form" flow-text="$app.foo"></span>
+      <span flow-scope="$formFields" flow-text="$app.foo"></span>
     </form>`,
   );
 
@@ -87,12 +87,12 @@ test("Should properly handle busting using $app", async () => {
   assert.equal(form.querySelector("span").textContent, "BIZZY");
 });
 
-test("Should rebind when an ancestor switches from $form to the application state", async () => {
+test("Should rebind when an ancestor switches from $formFields to the application state", async () => {
   const application = start();
   application.state = { foo: "app" };
 
   const form = await fixture(
-    html`<form flow-scope="$form">
+    html`<form flow-scope="$formFields">
       <input name="foo" value="form" />
       <span flow-text="foo"></span>
     </form>`,

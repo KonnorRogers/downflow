@@ -50,9 +50,6 @@ The below is how you could setup a counter. `application.state` can also have fu
       application.state.count--;
     },
   };
-
-  applications.functions = {
-  }
 </script>
 
 <div>
@@ -78,5 +75,5 @@ The above code introduces a few concepts, so we'll walk through them.
 ## Further Reading
 
 - [Actions]({{ "/docs/learn/actions/" | url }}) covers everything `flow-action` can do: key modifiers, `@window`, listener options, and more.
-- [Forms]({{ "/docs/learn/forms/" | url }}) covers the `$form` live binding.
+- [Forms]({{ "/docs/learn/forms/" | url }}) covers the `$formFields` live binding.
 - [Attributes]({{ "/docs/references/attributes/" | url }}) covers all attributes available in downflow.

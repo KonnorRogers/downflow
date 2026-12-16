@@ -251,3 +251,34 @@ test("Should capture nested options", () => {
   assert.equal(obj.globalTarget, null);
   assert.equal(obj.actionOptions.length, 0);
 });
+
+
+test("Should properly report $ controllers", () => {
+  let action = "submit->$form#doThing";
+
+  const obj = new ActionParser(action).parse();
+
+  assert.equal(obj.errors.length, 0);
+  assert.equal(obj.eventName, "submit");
+  assert.equal(obj.eventModifier, null);
+  assert.equal(obj.additionalEventModifiers.length, 0);
+  assert.equal(obj.controllerName, "$form");
+  assert.equal(obj.controllerFunction, "doThing");
+  assert.equal(obj.globalTarget, null);
+  assert.equal(obj.actionOptions.length, 0);
+})
+
+test("Should properly report $ controllers", () => {
+  let action = "submit->$app#doThing";
+
+  const obj = new ActionParser(action).parse();
+
+  assert.equal(obj.errors.length, 0);
+  assert.equal(obj.eventName, "submit");
+  assert.equal(obj.eventModifier, null);
+  assert.equal(obj.additionalEventModifiers.length, 0);
+  assert.equal(obj.controllerName, "$app");
+  assert.equal(obj.controllerFunction, "doThing");
+  assert.equal(obj.globalTarget, null);
+  assert.equal(obj.actionOptions.length, 0);
+})
