@@ -3835,7 +3835,7 @@ wa-page::part(menu) {
     
     <link rel="modulepreload" href="/downflow/pull/10/assets/search/pagefind/pagefind.js">
     
-      <link rel="modulepreload" href="/downflow/pull/10/assets/bundles/chunk-BHJE3GTT.js">
+      <link rel="modulepreload" href="/downflow/pull/10/assets/bundles/chunk-GO75XURA.js">
     
       <link rel="modulepreload" href="/downflow/pull/10/assets/bundles/chunk-RR3RQRRX.js">
     
@@ -18753,13 +18753,13 @@ wa-page::part(menu) {
         
   <h1 class="page-heading" id="forms"><a href="#forms">#</a> Forms</h1>
 
-        <p>Every named input already has live state behind it. <code>$form</code> is how you read it.</p>
+        <p>Every named input already has live state behind it. <code>$formFields</code> is how you read it.</p>
 
           <div class="code-block">
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-7da1dae3-2b24-46-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-2e5912bd-8f72-45-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -21483,25 +21483,25 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-7da1dae3-2b24-46"><code id="code-block-7da1dae3-2b24-46-inner"><span class="line"><span style="color:#81A1C1">&#x3C;form></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-2e5912bd-8f72-45"><code id="code-block-2e5912bd-8f72-45-inner"><span class="line"><span style="color:#81A1C1">&#x3C;form></span></span>
 <span class="line"><span style="color:#81A1C1">  &#x3C;label></span></span>
 <span class="line"><span style="color:#81A1C1">    &#x3C;div></span><span style="color:#D8DEE9FF">Give us your name!</span><span style="color:#81A1C1">&#x3C;/div></span></span>
 <span class="line"><span style="color:#81A1C1">    &#x3C;input</span><span style="color:#8FBCBB"> name</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">name</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
 <span class="line"><span style="color:#81A1C1">  &#x3C;/label></span></span>
-<span class="line"><span style="color:#D8DEE9FF">  Your name is: </span><span style="color:#81A1C1">&#x3C;span</span><span style="color:#8FBCBB"> flow-scope</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">$form</span><span style="color:#ECEFF4">"</span><span style="color:#8FBCBB"> flow-text</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">name</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">>&#x3C;/span></span></span>
+<span class="line"><span style="color:#D8DEE9FF">  Your name is: </span><span style="color:#81A1C1">&#x3C;span</span><span style="color:#8FBCBB"> flow-scope</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">$formFields</span><span style="color:#ECEFF4">"</span><span style="color:#8FBCBB"> flow-text</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">name</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">>&#x3C;/span></span></span>
 <span class="line"><span style="color:#81A1C1">&#x3C;/form></span></span>
 <span class="line"></span></code></pre>
           </div>
         
 <p>Type into the input and the span updates as you go. No JavaScript, no <code>flow-bind</code>, nothing wired up by hand. Any input, select, or textarea with a <code>name</code> inside a <code>&lt;form&gt;</code> feeds this automatically.</p>
 <h2 id="which-form"><a href="#which-form">#</a> Which form</h2>
-<p><code>$form</code> looks at the closest <code>&lt;form&gt;</code> ancestor. If your element sits outside the form, point at it the same way native HTML controls do, with a <code>form</code> attribute holding the form's <code>id</code>.</p>
+<p><code>$formFields</code> looks at the closest <code>&lt;form&gt;</code> ancestor. If your element sits outside the form, point at it the same way native HTML controls do, with a <code>form</code> attribute holding the form's <code>id</code>.</p>
 
           <div class="code-block">
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-de9c611c-6172-43-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-b1920a2f-9da4-44-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -24225,7 +24225,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-de9c611c-6172-43"><code id="code-block-de9c611c-6172-43-inner"><span class="line"><span style="color:#81A1C1">&#x3C;form</span><span style="color:#8FBCBB"> id</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">my-form</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-b1920a2f-9da4-44"><code id="code-block-b1920a2f-9da4-44-inner"><span class="line"><span style="color:#81A1C1">&#x3C;form</span><span style="color:#8FBCBB"> id</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">my-form</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
 <span class="line"><span style="color:#81A1C1">  &#x3C;label></span></span>
 <span class="line"><span style="color:#81A1C1">    &#x3C;div></span><span style="color:#D8DEE9FF">Give us your name!</span><span style="color:#81A1C1">&#x3C;/div></span></span>
 <span class="line"><span style="color:#81A1C1">    &#x3C;input</span><span style="color:#8FBCBB"> name</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">name</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
@@ -24234,19 +24234,19 @@ wa-page::part(menu) {
 <span class="line"></span>
 <span class="line"><span style="color:#81A1C1">&#x3C;div></span></span>
 <span class="line"><span style="color:#D8DEE9FF">  Your name is:</span></span>
-<span class="line"><span style="color:#81A1C1">  &#x3C;span</span><span style="color:#8FBCBB"> form</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">my-form</span><span style="color:#ECEFF4">"</span><span style="color:#8FBCBB"> flow-scope</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">$form</span><span style="color:#ECEFF4">"</span><span style="color:#8FBCBB"> flow-text</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">name</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">>&#x3C;/span></span></span>
+<span class="line"><span style="color:#81A1C1">  &#x3C;span</span><span style="color:#8FBCBB"> form</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">my-form</span><span style="color:#ECEFF4">"</span><span style="color:#8FBCBB"> flow-scope</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">$formFields</span><span style="color:#ECEFF4">"</span><span style="color:#8FBCBB"> flow-text</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">name</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">>&#x3C;/span></span></span>
 <span class="line"><span style="color:#81A1C1">&#x3C;/div></span></span>
 <span class="line"></span></code></pre>
           </div>
         
 <h2 id="reading-a-value-without-setting-flow-scope"><a href="#reading-a-value-without-setting-flow-scope">#</a> Reading a value without setting flow-scope</h2>
-<p>You can skip <code>flow-scope=&quot;$form&quot;</code> entirely and prefix the key instead. Useful when the element is already using a different scope for other bindings.</p>
+<p>You can skip <code>flow-scope=&quot;$formFields&quot;</code> entirely and prefix the key instead. Useful when the element is already using a different scope for other bindings.</p>
 
           <div class="code-block">
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-8991c65e-b0d1-4b-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-934c7d73-1940-4f-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -26970,9 +26970,9 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-8991c65e-b0d1-4b"><code id="code-block-8991c65e-b0d1-4b-inner"><span class="line"><span style="color:#81A1C1">&#x3C;form></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-934c7d73-1940-4f"><code id="code-block-934c7d73-1940-4f-inner"><span class="line"><span style="color:#81A1C1">&#x3C;form></span></span>
 <span class="line"><span style="color:#81A1C1">  &#x3C;input</span><span style="color:#8FBCBB"> name</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">email</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
-<span class="line"><span style="color:#81A1C1">  &#x3C;span></span><span style="color:#D8DEE9FF">Your email is: </span><span style="color:#81A1C1">&#x3C;output</span><span style="color:#8FBCBB"> flow-text</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">$form.email</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">>&#x3C;/output>&#x3C;/span></span></span>
+<span class="line"><span style="color:#81A1C1">  &#x3C;span></span><span style="color:#D8DEE9FF">Your email is: </span><span style="color:#81A1C1">&#x3C;output</span><span style="color:#8FBCBB"> flow-text</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">$formFields.email</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">>&#x3C;/output>&#x3C;/span></span></span>
 <span class="line"><span style="color:#81A1C1">&#x3C;/form></span></span>
 <span class="line"></span></code></pre>
           </div>
@@ -26982,7 +26982,7 @@ wa-page::part(menu) {
 <h2 id="starting-values"><a href="#starting-values">#</a> Starting values</h2>
 <p>The state seeds itself from whatever is already in the input when downflow first sees it, so a form pre-filled by your server shows the right value immediately, before anyone types anything.</p>
 <h2 id="this-is-read-only"><a href="#this-is-read-only">#</a> This is read only</h2>
-<p><code>$form</code> gives you a live view of the form. It doesn't let you write into it from your own state, and it doesn't write into <code>application.state</code>. To push a value from a form control into your own state, see <a href="/downflow/pull/10/docs/learn/two-way-binding/">Two-Way Binding</a>.</p>
+<p><code>$formFields</code> gives you a live view of the form. It doesn't let you write into it from your own state, and it doesn't write into <code>application.state</code>. To push a value from a form control into your own state, see <a href="/downflow/pull/10/docs/learn/two-way-binding/">Two-Way Binding</a>.</p>
 
       </main>
 

@@ -3835,7 +3835,7 @@ wa-page::part(menu) {
     
     <link rel="modulepreload" href="/downflow/pull/10/assets/search/pagefind/pagefind.js">
     
-      <link rel="modulepreload" href="/downflow/pull/10/assets/bundles/chunk-BHJE3GTT.js">
+      <link rel="modulepreload" href="/downflow/pull/10/assets/bundles/chunk-GO75XURA.js">
     
       <link rel="modulepreload" href="/downflow/pull/10/assets/bundles/chunk-RR3RQRRX.js">
     
@@ -18747,13 +18747,13 @@ wa-page::part(menu) {
         
   <h1 class="page-heading" id="filters"><a href="#filters">#</a> Filters</h1>
 
-        <p>A filter transforms a value on its way to the page. Register one on <code>application.filters</code>, then pipe <code>flow-text</code> through your filter with <code>|</code>.</p>
+        <p>A filter transforms a value on its way to the page. Register one on <code>application.filters</code>, then pipe <code>flow-text|flow-prop|flow-attr</code>.  through your filter with <code>|</code>. <code>flow-bind</code> is not supported.</p>
 
           <div class="code-block">
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-2a5a7c93-fdf5-43-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-c4176c71-3cc7-4c-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -21477,7 +21477,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-2a5a7c93-fdf5-43"><code id="code-block-2a5a7c93-fdf5-43-inner"><span class="line"><span style="color:#81A1C1">&#x3C;script</span><span style="color:#8FBCBB"> type</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">module</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-c4176c71-3cc7-4c"><code id="code-block-c4176c71-3cc7-4c-inner"><span class="line"><span style="color:#81A1C1">&#x3C;script</span><span style="color:#8FBCBB"> type</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">module</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
 <span class="line"><span style="color:#81A1C1">  import</span><span style="color:#ECEFF4"> {</span><span style="color:#8FBCBB"> Application</span><span style="color:#ECEFF4"> }</span><span style="color:#81A1C1"> from</span><span style="color:#ECEFF4"> "</span><span style="color:#A3BE8C">downflow</span><span style="color:#ECEFF4">"</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#81A1C1">  const</span><span style="color:#D8DEE9"> application</span><span style="color:#81A1C1"> =</span><span style="color:#81A1C1"> new</span><span style="color:#88C0D0"> Application</span><span style="color:#D8DEE9FF">()</span></span>
@@ -21490,7 +21490,7 @@ wa-page::part(menu) {
 <span class="line"><span style="color:#81A1C1">&#x3C;/script></span></span>
 <span class="line"><span style="color:#81A1C1">&#x3C;form></span></span>
 <span class="line"><span style="color:#81A1C1">  &#x3C;input</span><span style="color:#8FBCBB"> name</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">name</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
-<span class="line"><span style="color:#81A1C1">  &#x3C;p</span><span style="color:#8FBCBB"> flow-text</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">$form.name | displayName</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">>&#x3C;/p></span></span>
+<span class="line"><span style="color:#81A1C1">  &#x3C;p</span><span style="color:#8FBCBB"> flow-text</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">$formFields.name | displayName</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">>&#x3C;/p></span></span>
 <span class="line"><span style="color:#81A1C1">&#x3C;/form></span></span>
 <span class="line"></span></code></pre>
           </div>
@@ -25340,7 +25340,7 @@ wa-page::part(menu) {
 &lt;/script&gt;
 &lt;form&gt;
   &lt;input name=&quot;name&quot;&gt;
-  &lt;p flow-text=&quot;$form.name | displayName&quot;&gt;&lt;/p&gt;
+  &lt;p flow-text=&quot;$formFields.name | displayName&quot;&gt;&lt;/p&gt;
 &lt;/form&gt;
 &lt;/body&gt;&lt;/html&gt;
 " style="--zoom: 1;" did-ssr zoom="1"><template shadowroot="open" shadowrootmode="open"><style>
@@ -29296,7 +29296,7 @@ wa-page::part(menu) {
 &lt;/script&gt;
 &lt;form&gt;
   &lt;input name=&quot;name&quot;&gt;
-  &lt;p flow-text=&quot;$form.name | displayName&quot;&gt;&lt;/p&gt;
+  &lt;p flow-text=&quot;$formFields.name | displayName&quot;&gt;&lt;/p&gt;
 &lt;/form&gt;
 &lt;/body&gt;&lt;/html&gt;
 "
@@ -32415,7 +32415,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">js</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-1f5b66ee-647e-4d-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-1b4fbe48-3740-4b-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -35139,7 +35139,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-js" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="js" id="code-block-1f5b66ee-647e-4d"><code id="code-block-1f5b66ee-647e-4d-inner"><span class="line"><span style="color:#D8DEE9">application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">state</span><span style="color:#81A1C1"> =</span><span style="color:#ECEFF4"> {</span></span>
+            <pre class="shiki nord language-js" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="js" id="code-block-1b4fbe48-3740-4b"><code id="code-block-1b4fbe48-3740-4b-inner"><span class="line"><span style="color:#D8DEE9">application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">state</span><span style="color:#81A1C1"> =</span><span style="color:#ECEFF4"> {</span></span>
 <span class="line"><span style="color:#88C0D0">  name</span><span style="color:#ECEFF4">:</span><span style="color:#ECEFF4"> ""</span><span style="color:#ECEFF4">,</span></span>
 <span class="line"><span style="color:#81A1C1">  get</span><span style="color:#88C0D0"> displayName</span><span style="color:#ECEFF4">()</span><span style="color:#ECEFF4"> {</span></span>
 <span class="line"><span style="color:#81A1C1">    return</span><span style="color:#ECEFF4"> `</span><span style="color:#A3BE8C">Hello </span><span style="color:#81A1C1">${</span><span style="color:#D8DEE9">application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">state</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">name</span><span style="color:#81A1C1"> ||</span><span style="color:#ECEFF4"> "</span><span style="color:#A3BE8C">stranger</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">}</span><span style="color:#ECEFF4">`</span><span style="color:#81A1C1">;</span></span>
@@ -35153,7 +35153,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-3cbdca75-45c0-4e-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-a574b3e8-93fd-4d-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -37877,7 +37877,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-3cbdca75-45c0-4e"><code id="code-block-3cbdca75-45c0-4e-inner"><span class="line"><span style="color:#81A1C1">&#x3C;span</span><span style="color:#8FBCBB"> flow-text</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">displayName</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">>&#x3C;/span></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-a574b3e8-93fd-4d"><code id="code-block-a574b3e8-93fd-4d-inner"><span class="line"><span style="color:#81A1C1">&#x3C;span</span><span style="color:#8FBCBB"> flow-text</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">displayName</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">>&#x3C;/span></span></span>
 <span class="line"></span></code></pre>
           </div>
         
