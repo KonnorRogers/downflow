@@ -212,3 +212,18 @@ test("form.reset() updates bound state", async () => {
   assert.equal(application.state.name, "Ann");
   assert.equal(form.querySelector("input").value, "Ann");
 });
+
+test("Support flow-bind=name:$app.key", async () => {
+  const application = start();
+  application.state = {};
+
+  const form = await fixture(
+    html`<form flow-scope="$form"><input value="Ann" flow-bind="$app.name" /></form>`,
+  );
+
+  assert.equal(form.querySelector("input").value, "Ann");
+
+  application.state.name = "Bob";
+  await aTimeout(1);
+  assert.equal(form.querySelector("input").value, "Bob");
+});

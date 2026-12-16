@@ -204,11 +204,6 @@ export class ActionParser {
   findControllerName(scanner) {
     let controllerName = "";
 
-    if (scanner.currentCharacter === "*") {
-      // Just drop the star. Its just there for consistency.
-      scanner.pop()
-    }
-
     if (
       scanner.currentCharacter + scanner.peek() !== "->" &&
       scanner.currentCharacter !== "#"
@@ -221,6 +216,11 @@ export class ActionParser {
     } else {
       // Remove the "->"
       scanner.pop(2);
+    }
+
+    if (scanner.currentCharacter === "*") {
+      // Just drop the star. Its just there for consistency.
+      scanner.pop()
     }
 
     // in case someone does something liek `click->#foo`, we accept there's no controller name.

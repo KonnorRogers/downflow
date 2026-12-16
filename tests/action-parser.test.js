@@ -29,6 +29,21 @@ test("Should properly parse actions 1", () => {
   assert.equal(obj.actionOptions[0], "!passive");
 });
 
+test("Should properly parse actions with a * at the start of the controller", () => {
+  let action = "scroll->*gallery#layout:!passive";
+
+  const obj = new ActionParser(action).parse();
+
+  assert.equal(obj.eventName, "scroll");
+  assert.equal(obj.eventModifier, null);
+  assert.equal(obj.additionalEventModifiers.length, 0);
+  assert.equal(obj.controllerName, "gallery");
+  assert.equal(obj.controllerFunction, "layout");
+  assert.equal(obj.globalTarget, null);
+  assert.equal(obj.actionOptions.length, 1);
+  assert.equal(obj.actionOptions[0], "!passive");
+});
+
 test("Should properly parse actions 2", () => {
   let action = "click->gallery--details#open:!capture:passive";
 

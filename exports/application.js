@@ -591,7 +591,10 @@ export class Application {
     }
 
     // TypeScript doesnt recognize infinity.
-    const parsedBinding = binding.map((str) => str.split(/\s+/)).flat(9999);
+    const parsedBinding = binding.map((str) => {
+      // Strip leading "*" for controllers
+      return str.split(/\s+/).map((s) => s.replace(/^\*/, ""))
+    }).flat(9999);
 
     if (parsedBinding.length <= 0) {
       return [];
@@ -1347,8 +1350,7 @@ export class Application {
   `;
 
     const controllerSelector = `
-      [${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"],
-      [${CSS.escape(this.controllerAttribute)}~="*${CSS.escape(controllerName)}"]
+      [${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"]
     `
 
     return Array.from(element.querySelectorAll(targetSelector)).filter(
@@ -2103,6 +2105,7 @@ export class Application {
   /** @param {Element} el */
   _bindingTarget(el) {
     const [binding] = this.parseBindings(el);
+
     if (!binding) return null;
 
     const keys = binding.property.split(".");
@@ -2140,7 +2143,9 @@ export class Application {
     const input = /** @type {HTMLInputElement} */ (el);
 
     if (input.type === "radio") {
-      if (input.checked) obj[key] = input.value;
+      if (input.checked) {
+        obj[key] = input.value;
+      }
     } else if (input.type === "checkbox" && Array.isArray(obj[key])) {
       const others = obj[key].filter((v) => v !== input.value);
       obj[key] = input.checked ? [...others, input.value] : others;
