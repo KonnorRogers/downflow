@@ -1789,9 +1789,6 @@ var ActionParser = class {
    */
   findControllerName(scanner) {
     let controllerName = "";
-    if (scanner.currentCharacter === "*") {
-      scanner.pop();
-    }
     if (scanner.currentCharacter + scanner.peek() !== "->" && scanner.currentCharacter !== "#") {
       return Error(`Expected "->" or "#"`);
     }
@@ -1799,6 +1796,9 @@ var ActionParser = class {
       return null;
     } else {
       scanner.pop(2);
+    }
+    if (scanner.currentCharacter === "*") {
+      scanner.pop();
     }
     if (scanner.currentCharacter === "#") {
       return null;
@@ -2241,7 +2241,9 @@ var Application = class {
     if (!Array.isArray(binding)) {
       binding = [binding];
     }
-    const parsedBinding = binding.map((str) => str.split(/\s+/)).flat(9999);
+    const parsedBinding = binding.map((str) => {
+      return str.split(/\s+/).map((s) => s.replace(/^\*/, ""));
+    }).flat(9999);
     if (parsedBinding.length <= 0) {
       return [];
     }
@@ -2872,8 +2874,7 @@ var Application = class {
       [${CSS.escape(this.targetAttribute)}~="*${CSS.escape(controllerName)}.${CSS.escape(targetName)}"]
   `;
     const controllerSelector = `
-      [${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"],
-      [${CSS.escape(this.controllerAttribute)}~="*${CSS.escape(controllerName)}"]
+      [${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"]
     `;
     return Array.from(element.querySelectorAll(targetSelector)).filter(
       (target) => {
@@ -3521,7 +3522,9 @@ var Application = class {
       el
     );
     if (input.type === "radio") {
-      if (input.checked) obj[key] = input.value;
+      if (input.checked) {
+        obj[key] = input.value;
+      }
     } else if (input.type === "checkbox" && Array.isArray(obj[key])) {
       const others = obj[key].filter((v) => v !== input.value);
       obj[key] = input.checked ? [...others, input.value] : others;
@@ -3629,4 +3632,4 @@ export {
   * @license MIT
   **)
 */
-//# sourceMappingURL=chunk-2QWK6FMP.js.map
+//# sourceMappingURL=chunk-BHJE3GTT.js.map
