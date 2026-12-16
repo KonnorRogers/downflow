@@ -2,6 +2,7 @@
 
 ### BREAKING CHANGES
 
+- `$form` is now the form element. What was previously `$form` is now `$formFields` which reads the key / value pairs on the form.
 - Removed `flow-bind:` syntax, and now its `flow-bind="*controller_name.foo"`, or `flow-bind="$app.foo"`. This allows us to 2way bind on different properties in the future if we wanted.
 - `flow-text="<controller_name>#key"` has been reworked to `*controller_name.<key>`. `app`, `form`, and `scope` are all reserved names now.
 - top level `$context` has been renamed to `$app`
