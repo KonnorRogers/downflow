@@ -248,7 +248,7 @@ export class Application {
      * Elements which have `flow-text` which have already been seeded.
      * @type {WeakSet<Element>}
      */
-    this._seededText = new WeakSet()
+    this._seededText = new WeakSet();
 
     /**
      * What a bound element's scope resolved to the last time its bindings
@@ -1917,8 +1917,11 @@ export class Application {
     for (const [attr, key] of pairs) {
       const value = this.resolveFiltered(el, key);
 
-      if (value === undefined) { continue; } // Unseeded.
-      if (value === null || typeof value === "boolean") {   // was actually seed
+      if (value === undefined) {
+        continue;
+      } // Unseeded.
+      if (value === null || typeof value === "boolean") {
+        // was actually seed
         el.toggleAttribute(attr, Boolean(value));
       } else {
         el.setAttribute(attr, String(value));
@@ -1988,7 +1991,7 @@ export class Application {
       if (value === undefined) continue; // This was not seeded
 
       // @ts-expect-error
-      el[prop] = value
+      el[prop] = value;
     }
   }
 
@@ -2332,7 +2335,6 @@ export class Application {
     }
   }
 
-
   /**
    * @param {Element} el
    * @param {string} binding
@@ -2344,7 +2346,8 @@ export class Application {
     if (!text || el.children.length > 0) return;
 
     const { scopeString, keys } = this._parseReference(binding);
-    if ((scopeString || this.getClosestScopeString(el)) === "$formFields") return;
+    if ((scopeString || this.getClosestScopeString(el)) === "$formFields")
+      return;
     if (keys.some((key) => UNSAFE_KEYS.includes(key))) return;
 
     const root = this.resolveScope(el, scopeString); // null until a controller is ready
