@@ -27,13 +27,13 @@ But this by itself doesn't really do anything. Lets get into how we can start do
 
 ## Adding state
 
-State lives on `application.context`. Under the hood, it is a deeply reactive proxy object using `@vue/reactivity`. This is *generally* an implementation detail, but useful to know if you are using a library that compares object equality.
+State lives on `application.state`. Under the hood, it is a deeply reactive proxy object using `@vue/reactivity`. This is *generally* an implementation detail, but useful to know if you are using a library that compares object equality.
 
 ## The canonical counter
 
 What reactive state tutorial is complete without a counter?
 
-The below is how you could setup a counter. `application.context` can also have functions attached and those functions can modify state.
+The below is how you could setup a counter. `application.state` can also have functions attached and those functions can modify state.
 
 {%- set html -%}
 <script type="module">
@@ -41,13 +41,13 @@ The below is how you could setup a counter. `application.context` can also have 
 
   const application = Application.start();
 
-  application.context = {
+  application.state = {
     count: 0,
     increment() {
-      application.context.count++;
+      application.state.count++;
     },
     decrement() {
-      application.context.count--;
+      application.state.count--;
     },
   };
 </script>
@@ -70,10 +70,10 @@ The below is how you could setup a counter. `application.context` can also have 
 The above code introduces a few concepts, so we'll walk through them.
 
 - `flow-action` is used to handle events. It is a DSL for reacting to various events. You can listen for multiple events with a space separated list.
-- `flow-text` reads the closest `context` and sets the `textContent` property of the element its attached to.
+- `flow-text` reads the closest `state` and sets the `textContent` property of the element its attached to.
 
 ## Further Reading
 
 - [Actions]({{ "/docs/learn/actions/" | url }}) covers everything `flow-action` can do: key modifiers, `@window`, listener options, and more.
-- [Forms]({{ "/docs/learn/forms/" | url }}) covers the `$form` live binding.
+- [Forms]({{ "/docs/learn/forms/" | url }}) covers the `$formFields` live binding.
 - [Attributes]({{ "/docs/references/attributes/" | url }}) covers all attributes available in downflow.

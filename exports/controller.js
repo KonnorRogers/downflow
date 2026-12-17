@@ -14,7 +14,10 @@ export class Controller {
    */
   static controllerName;
 
-  static __finalized__ = false;
+  /**
+   * @type {undefined | boolean}
+   */
+  static __finalized__;
 
   /**
    * @param {object} options
@@ -24,7 +27,8 @@ export class Controller {
    */
   constructor({ element, application, controllerName }) {
     const ctor = /** @type {typeof Controller} */ (this.constructor);
-    if (!ctor.__finalized__) {
+    // use Object.hasOwn() to not mess with subclasses.
+    if (!Object.hasOwn(ctor, "__finalized__") || !ctor.__finalized__) {
       ctor.__finalized__ = true;
       ctor.targets.forEach((targetName) => {
         // Make sure target calls are accessible in the constructor.
@@ -72,7 +76,7 @@ export class Controller {
      */
     this.isConnected = false;
 
-    this._contextRef = ref({});
+    this._stateRef = ref({});
 
     /**
      * Controller level filters in case you don't want to pollute the main `application`.
@@ -81,17 +85,17 @@ export class Controller {
     // this.filters = {}
   }
 
-  get context() {
-    return this._contextRef.value;
+  get state() {
+    return this._stateRef.value;
   }
 
-  set context(obj) {
+  set state(obj) {
     if (isRef(obj)) {
-      this._contextRef.value = obj.value;
+      this._stateRef.value = obj.value;
       return;
     }
 
-    this._contextRef.value = obj;
+    this._stateRef.value = obj;
   }
 
   /**
@@ -108,7 +112,9 @@ export class Controller {
     const formAttr = this.element?.getAttribute?.("form");
 
     if (formAttr) {
-      return this.element.querySelector(`#${formAttr}`);
+      return /** @type {HTMLElement} */ (
+        this.element.getRootNode()
+      )?.querySelector?.(`#${formAttr}`);
     }
 
     return this.element.closest("form") || null;
@@ -122,6 +128,15 @@ export class Controller {
     }
 
     return new FormData(form);
+  }
+
+  get formState() {
+    const form = this.form;
+    if (form) {
+      return this.application._fieldsForForm(this.form);
+    }
+
+    return null;
   }
 
   initialize() {}

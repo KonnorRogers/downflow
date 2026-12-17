@@ -1,13 +1,13 @@
 `flow-action` attaches an event listener and calls a function when it fires.
 
-By default, the function is called on `application.context`.
+By default, the function is called on `application.state`.
 
 ```html
 <script type="module">
   import { Application } from "downflow"
   const application = Application.start()
 
-  application.context = {
+  application.state = {
     count: 0,
     increment() {
       this.count++;
@@ -18,7 +18,7 @@ By default, the function is called on `application.context`.
 <button flow-action="click#increment">+</button>
 ```
 
-Read that as: on `click`, call `increment` on the `application.context`.
+Read that as: on `click`, call `increment` on the `application.state`.
 
 ## With a controller
 
@@ -34,27 +34,31 @@ To call a function on a controller, add `->` and the controller name. Like so:
 </div>
 ```
 
-Just like all the other bindings in downflow, `flow-action` inherits the closest `context`, unless opted out of.
+Just like all the other bindings in downflow, `flow-action` inherits the closest `scope`, unless opted out of.
 
-If you need to opt out of the context, you can do so by doing:
+If you need to opt out of the scope, you can do so by doing:
 
 ```html
-flow-action="click->$context#doThing"
+flow-action="click->$app#doThing"
+flow-action="submit->$form#reset"
+flow-action="submit->foo#doThing"
 ```
 
-There are 2 "keywords" in downflow.
+Otherwise, `click#doThing` will always use the current "scope"
 
-`$context` and `$form`. Everything else is bare names.
+There are 3 "keywords" in downflow for scopes.
+
+`$app`, `$form`, and `$formFields`. Everything else is bare names.
 
 ## Nested functions
 
-The function name can be chained on a controller or on `application.context`.
+The function name can be chained on a controller or on `application.state`.
 
 ```html
 <button flow-action="click#modal.close">Close</button>
 ```
 
-Calls `application.context.modal.close()`.
+Calls `application.state.modal.close()`.
 
 ## Key modifiers
 

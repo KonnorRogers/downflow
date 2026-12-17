@@ -16,8 +16,8 @@ Sets an element's `textContent`.
 ```html
 <script type="module">
     import { Application } from "downflow"
-    const application = Appliation.start()
-    application.context = {
+    const application = Application.start()
+    application.state = {
         name: "Moto"
     }
     application.filters = {
@@ -37,9 +37,9 @@ Sets a DOM attribute on an element. The value is `attribute:key`.
 <input flow-attr="value:foo">
 ```
 
-Reads `foo` off your state and sets it as the `value` attribute. If `foo` is `null` or `undefined`, downflow removes the attribute instead of writing `"null"` onto the page.
+Reads `foo` off your state and sets it as the `value` attribute. If `foo` is `null`, `undefined`, or `false`, downflow removes the attribute instead of writing `"null"` onto the page.
 
-Attributes are always strings. Set a boolean off with `flow-attr` and you get the string `"false"` sitting in the DOM, which HTML still treats as present. For real booleans, use `flow-prop`.
+Attributes are always strings. Set a boolean off with `flow-attr` and you get the string `""` sitting in the DOM, which HTML still treats as present.
 
 ## flow-prop
 
@@ -61,46 +61,47 @@ Any of the three accept a dotted path.
 
 Downflow walks `user`, then `name`. If a step along the way is missing, you get an empty binding, not an error.
 
-## flow-context
+## flow-scope
 
-By default, `flow-text`, `flow-attr`, and `flow-prop` read from `application.context`. Use `flow-context` to read from somewhere else instead. `flow-context` will apply to all children of that element.
+By default, `flow-text`, `flow-attr`, and `flow-prop` read from `application.state`. Use `flow-scope` to read from somewhere else instead. `flow-scope` will apply to all children of that element.
 
 ```html
 <div flow-controller="counter">
-  <span flow-context="counter" flow-text="count"></span>
+  <span flow-scope="*counter" flow-text="count"></span>
 </div>
 ```
 
-`flow-context` takes one of:
+`flow-scope` takes one of:
 
 - `$form`: the closest `<form>` ancestor, or a form referenced by a `form="id"` attribute. See [Forms]({{ "/docs/learn/forms/" | url }}).
-- `$context`: `application.context`, no matter what.
-- a controller name: the closest ancestor with that name in its `flow-controller` attribute, reading that controller's own `context`.
+- `$formFields`: A reactive state of fields attached to `$form`. See [Forms]({{ "/docs/learn/forms/" | url }}).
+- `$app`: `application.state`, no matter what.
+- `*<controller_name>` where the closest ancestor with that name in its `flow-controller` attribute, reading that controller's own `state`.
 
-`flow-context` is inherited. Set it once on a parent and every `flow-text`, `flow-attr`, and `flow-prop` underneath uses it, until something closer overrides it.
+`flow-scope` is inherited. Set it once on a parent and every `flow-text`, `flow-attr`, and `flow-prop` underneath uses it, until something closer overrides it.
 
 ```html
-<div flow-controller="foo" flow-context="foo">
+<div flow-controller="foo" flow-scope="*foo">
   <span flow-text="bar"></span>
-  <!-- reads foo's context -->
-  <span flow-context="$context" flow-text="bar"></span>
-  <!-- opts back out, reads application.context -->
+  <!-- reads foo controller's "state" -->
+  <span flow-scope="$app" flow-text="bar"></span>
+  <!-- opts back out, reads application.state -->
 </div>
 ```
 
-### Breaking out of the current context
+### Breaking out of the current state
 
-Sometimes you want one binding to ignore the `flow-context` around it. Prefix the key instead of changing the attribute:
+Sometimes you want one binding to ignore the `flow-scope` around it. Prefix the key instead of changing the attribute:
 
 ```html
-<span flow-context="foo" flow-text="$context.bar"></span>
-<!-- reads application.context.bar, not foo's -->
+<span flow-scope="*foo" flow-text="$app.bar"></span>
+<!-- reads application.state.bar for `flow-text`, not foo's -->
 
-<span flow-text="counter#count"></span>
-<!-- reads the "counter" controller's context.count directly -->
+<span flow-text="*counter.count"></span>
+<!-- reads the "counter" controller's state.count directly -->
 ```
 
-`$form.key` and `$context.key` work the same way for reaching the form or the app root. `controllerName#key` reaches straight into a named controller.
+`$formFields.key` and `$app.key` work the same way for reaching the form or the app root. `*controllerName.key` reaches straight into a named controller's `state`
 
 ## flow-controller
 
@@ -127,7 +128,7 @@ Registers a target for a registered controller.
 </div>
 ```
 
-Calls `doThing()` on the nearest context.
+Calls `doThing()` on the nearest state.
 
 ```html
 <div flow-action="click->foo#doThing">
@@ -144,3 +145,8 @@ A key can start with `!` to flip a boolean. Stack them if you really want to (`!
 <div flow-attr="hidden:!isOpen"></div>
 ```
 
+Alternatively:
+
+```html
+<div flow-attr:hidden="!isOpen"></div>
+```

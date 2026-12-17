@@ -51,7 +51,7 @@ The majority of apps with a dedicated security team will have strict CSPs. CSPs 
 
 Regardless, you have probably tried to use Alpine, or htmx, or DataStar, or any other library in your company's app and hit the issue of "X violates your Content Security Policy." You're just looking to do some simple DOM manipulation, not have to schedule a meeting with your security team about why they should relax the CSPs for the application.
 
-This is why `downflow` doesn't support constructs like `flow-context="{ foo: "bar" }"` for defining contexts, because inevitably, you will hit Content Security Policy (CSP) issues because it needs to be evaluated with using either `new Function()` or using `eval()`, which most of the above libraries do, and requires a CSP that allows `unsafe-eval`.
+This is why `downflow` doesn't support constructs like `flow-scope="{ foo: "bar" }"` for defining scopes, because inevitably, you will hit Content Security Policy (CSP) issues because it needs to be evaluated with using either `new Function()` or using `eval()`, which most of the above libraries do, and requires a CSP that allows `unsafe-eval`.
 
 See:
 

@@ -29,6 +29,21 @@ test("Should properly parse actions 1", () => {
   assert.equal(obj.actionOptions[0], "!passive");
 });
 
+test("Should properly parse actions with a * at the start of the controller", () => {
+  let action = "scroll->*gallery#layout:!passive";
+
+  const obj = new ActionParser(action).parse();
+
+  assert.equal(obj.eventName, "scroll");
+  assert.equal(obj.eventModifier, null);
+  assert.equal(obj.additionalEventModifiers.length, 0);
+  assert.equal(obj.controllerName, "gallery");
+  assert.equal(obj.controllerFunction, "layout");
+  assert.equal(obj.globalTarget, null);
+  assert.equal(obj.actionOptions.length, 1);
+  assert.equal(obj.actionOptions[0], "!passive");
+});
+
 test("Should properly parse actions 2", () => {
   let action = "click->gallery--details#open:!capture:passive";
 
@@ -114,6 +129,36 @@ test("Should properly parse additional event modifiers", () => {
   assert.equal(obj.controllerName, "my-gallery");
   assert.equal(obj.controllerFunction, "my_function");
   assert.equal(obj.globalTarget, null);
+  assert.equal(obj.actionOptions.length, 0);
+});
+
+test("Should properly parse additional event modifiers", () => {
+  let action = "keydown.shift+ctrl+esc@window#my_function";
+
+  const obj = new ActionParser(action).parse();
+
+  assert.equal(obj.eventName, "keydown");
+  assert.equal(obj.eventModifier, "esc");
+  assert.equal(obj.additionalEventModifiers.length, 2);
+  assert.equal(obj.additionalEventModifiers[0], "shift");
+  assert.equal(obj.additionalEventModifiers[1], "ctrl");
+  assert.equal(obj.controllerName, null);
+  assert.equal(obj.controllerFunction, "my_function");
+  assert.equal(obj.globalTarget, "window");
+  assert.equal(obj.actionOptions.length, 0);
+});
+
+test("Should properly parse event modifiers with @window", () => {
+  let action = "keydown.esc@window#my_function";
+
+  const obj = new ActionParser(action).parse();
+
+  assert.equal(obj.eventName, "keydown");
+  assert.equal(obj.eventModifier, "esc");
+  assert.equal(obj.additionalEventModifiers.length, 0);
+  assert.equal(obj.controllerName, null);
+  assert.equal(obj.controllerFunction, "my_function");
+  assert.equal(obj.globalTarget, "window");
   assert.equal(obj.actionOptions.length, 0);
 });
 
@@ -203,6 +248,36 @@ test("Should capture nested options", () => {
   assert.equal(obj.additionalEventModifiers.length, 0);
   assert.equal(obj.controllerName, null);
   assert.equal(obj.controllerFunction, "foo.increment");
+  assert.equal(obj.globalTarget, null);
+  assert.equal(obj.actionOptions.length, 0);
+});
+
+test("Should properly report $ controllers", () => {
+  let action = "submit->$form#doThing";
+
+  const obj = new ActionParser(action).parse();
+
+  assert.equal(obj.errors.length, 0);
+  assert.equal(obj.eventName, "submit");
+  assert.equal(obj.eventModifier, null);
+  assert.equal(obj.additionalEventModifiers.length, 0);
+  assert.equal(obj.controllerName, "$form");
+  assert.equal(obj.controllerFunction, "doThing");
+  assert.equal(obj.globalTarget, null);
+  assert.equal(obj.actionOptions.length, 0);
+});
+
+test("Should properly report $ controllers", () => {
+  let action = "submit->$app#doThing";
+
+  const obj = new ActionParser(action).parse();
+
+  assert.equal(obj.errors.length, 0);
+  assert.equal(obj.eventName, "submit");
+  assert.equal(obj.eventModifier, null);
+  assert.equal(obj.additionalEventModifiers.length, 0);
+  assert.equal(obj.controllerName, "$app");
+  assert.equal(obj.controllerFunction, "doThing");
   assert.equal(obj.globalTarget, null);
   assert.equal(obj.actionOptions.length, 0);
 });

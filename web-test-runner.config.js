@@ -4,7 +4,6 @@ import { playwrightLauncher } from "@web/test-runner-playwright";
 /** @type {import("@web/test-runner").TestRunnerConfig} */
 export default {
   rootDir: ".",
-  // exportConditions: ["production"],
   files: ["./tests/**/*.test.js"], // "default" group
   concurrentBrowsers: 3,
   nodeResolve: true,
@@ -32,6 +31,10 @@ export default {
       <body>
         <script>
           window.process = {env: { NODE_ENV: "production" }}
+          globalThis.litIssuedWarnings ??= new Set();
+          globalThis.litIssuedWarnings.add(
+            "Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.",
+          );
         </script>
         <script type="module" src="${testFramework}"></script>
       </body>
