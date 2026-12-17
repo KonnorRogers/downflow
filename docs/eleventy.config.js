@@ -94,7 +94,10 @@ function processItem (item) {
 
 export default async function (eleventyConfig) {
   const assetsDir = path.join(__dirname, "assets")
+  const changelogPath = path.join(root, "CHANGELOG.md");
 
+  eleventyConfig.addWatchTarget(changelogPath);
+  eleventyConfig.addShortcode("changelog", () => fs.readFileSync(changelogPath, "utf8"));
 
   const passthroughCopy = {
     [assetsDir]: "assets",

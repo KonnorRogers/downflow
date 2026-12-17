@@ -50,7 +50,7 @@ Writes to the `settings` controller's `state.theme`.
 
 ## Overriding where it writes
 
-Add `:$app`, `:$formFields`, or `:*<controller_name>` after the key to send a binding somewhere other than the current `flow-scope`, without changing the attribute on a parent element.
+Add `$app`, `$formFields`, or `*<controller_name>` before the key to send a binding somewhere other than the current `flow-scope`, without changing the attribute on a parent element.
 
 ```html
 <div flow-controller="settings" flow-scope="*settings">
