@@ -3029,7 +3029,10 @@ var Application = class {
       } else {
         const scopeStr = self2.getClosestScopeString(element);
         if (scopeStr?.startsWith("*")) {
-          const instance = self2.getClosestController(element, scopeStr.slice(1));
+          const instance = self2.getClosestController(
+            element,
+            scopeStr.slice(1)
+          );
           const name = controllerFunction?.split(".")[0];
           controller = instance && name && name in instance ? instance : instance?.state;
         } else {
@@ -3563,7 +3566,6 @@ var Application = class {
     if (form && this._resettingForms.has(form)) {
       return;
     }
-    ;
     const target = this._bindingTarget(el);
     if (!target) return;
     const value = target.obj[target.key];
@@ -3732,4 +3734,4 @@ export {
   * @license MIT
   **)
 */
-//# sourceMappingURL=chunk-XLZK5U5E.js.map
+//# sourceMappingURL=chunk-274ZJ23E.js.map
