@@ -3748,12 +3748,12 @@ wa-page::part(menu) {
     }
 
     window.application ||= {}
-    window.application.context = {
+    window.application.state = {
       packageManager: toPackageManager(sessionStorage.getItem("packageManager")),
       setPackageManager (e) {
         let packageManager = toPackageManager(e.detail?.name)
         sessionStorage.setItem("packageManager", packageManager)
-        window.application.context.packageManager = packageManager
+        window.application.state.packageManager = packageManager
       },
       color: {
         mode: null,
@@ -3764,26 +3764,26 @@ wa-page::part(menu) {
           const target = e.target
           if (!target) { return }
 
-          const context = window.application.context.color
+          const state = window.application.state.color
 
           let mode = target.value
 
           if (e.type === "change") {
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
             return
           }
 
           const clickedMode = mode
-          const currentMode = context.mode
+          const currentMode = state.mode
           if (clickedMode === currentMode) {
             mode = clickedMode === "dark" ? "light" : "dark"
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
           }
         },
         toggleMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           let mode = color.mode
           if (mode === "dark") {
             mode = "light"
@@ -3799,19 +3799,19 @@ wa-page::part(menu) {
         },
         setMode (mode) {
           document.documentElement.classList.toggle("wa-dark", mode === "dark")
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.mode = mode
           color.light = mode === "light"
           color.dark = mode === "dark"
         },
         storeMode (mode) {
-           globalThis.sessionStorage.setItem(window.application.context.color.sessionKey, mode)
+           globalThis.sessionStorage.setItem(window.application.state.color.sessionKey, mode)
         },
         getMode (mode) {
-           return globalThis.sessionStorage.getItem(window.application.context.color.sessionKey)
+           return globalThis.sessionStorage.getItem(window.application.state.color.sessionKey)
         },
         setInitialMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.light = false
           color.dark = false
           color.mode = null
@@ -3826,7 +3826,7 @@ wa-page::part(menu) {
       }
     }
 
-    window.application.context.color.setInitialMode()
+    window.application.state.color.setInitialMode()
   })();
 </script>
 
@@ -3835,7 +3835,7 @@ wa-page::part(menu) {
     
     <link rel="modulepreload" href="/downflow/assets/search/pagefind/pagefind.js">
     
-      <link rel="modulepreload" href="/downflow/assets/bundles/chunk-IKX6TAZV.js">
+      <link rel="modulepreload" href="/downflow/assets/bundles/chunk-YIG2GLQL.js">
     
       <link rel="modulepreload" href="/downflow/assets/bundles/chunk-RR3RQRRX.js">
     
@@ -15929,6 +15929,12 @@ wa-page::part(menu) {
               Two Way Binding
             </a>
           </li><li>
+            <a               href="/downflow/docs/learn/seeding-state/"
+              
+            >
+              Seeding State
+            </a>
+          </li><li>
             <a               href="/downflow/docs/learn/filters/"
               
             >
@@ -18758,13 +18764,13 @@ wa-page::part(menu) {
   <h1 class="page-heading" id="actions"><a href="#actions">#</a> Actions</h1>
 
         <p><code>flow-action</code> attaches an event listener and calls a function when it fires.</p>
-<p>By default, the function is called on <code>application.context</code>.</p>
+<p>By default, the function is called on <code>application.state</code>.</p>
 
           <div class="code-block">
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-ab79ba22-7b2f-45-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-9d58dd2d-b0de-4c-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -21488,11 +21494,11 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-ab79ba22-7b2f-45"><code id="code-block-ab79ba22-7b2f-45-inner"><span class="line"><span style="color:#81A1C1">&#x3C;script</span><span style="color:#8FBCBB"> type</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">module</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-9d58dd2d-b0de-4c"><code id="code-block-9d58dd2d-b0de-4c-inner"><span class="line"><span style="color:#81A1C1">&#x3C;script</span><span style="color:#8FBCBB"> type</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">module</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
 <span class="line"><span style="color:#81A1C1">  import</span><span style="color:#ECEFF4"> {</span><span style="color:#8FBCBB"> Application</span><span style="color:#ECEFF4"> }</span><span style="color:#81A1C1"> from</span><span style="color:#ECEFF4"> "</span><span style="color:#A3BE8C">downflow</span><span style="color:#ECEFF4">"</span></span>
 <span class="line"><span style="color:#81A1C1">  const</span><span style="color:#D8DEE9"> application</span><span style="color:#81A1C1"> =</span><span style="color:#D8DEE9"> Application</span><span style="color:#ECEFF4">.</span><span style="color:#88C0D0">start</span><span style="color:#D8DEE9FF">()</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:#D8DEE9">  application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">context</span><span style="color:#81A1C1"> =</span><span style="color:#ECEFF4"> {</span></span>
+<span class="line"><span style="color:#D8DEE9">  application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">state</span><span style="color:#81A1C1"> =</span><span style="color:#ECEFF4"> {</span></span>
 <span class="line"><span style="color:#88C0D0">    count</span><span style="color:#ECEFF4">:</span><span style="color:#B48EAD"> 0</span><span style="color:#ECEFF4">,</span></span>
 <span class="line"><span style="color:#88C0D0">    increment</span><span style="color:#ECEFF4">()</span><span style="color:#ECEFF4"> {</span></span>
 <span class="line"><span style="color:#81A1C1">      this</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">count</span><span style="color:#81A1C1">++;</span></span>
@@ -21504,7 +21510,7 @@ wa-page::part(menu) {
 <span class="line"></span></code></pre>
           </div>
         
-<p>Read that as: on <code>click</code>, call <code>increment</code> on the <code>application.context</code>.</p>
+<p>Read that as: on <code>click</code>, call <code>increment</code> on the <code>application.state</code>.</p>
 <h2 id="with-a-controller"><a href="#with-a-controller">#</a> With a controller</h2>
 <p>We haven't discussed controllers too much yet, but controllers are like &quot;mixins&quot; to add behaviors to elements.</p>
 <p>You can read more about controllers here: <a href="/downflow/learn/controllers">Controllers</a></p>
@@ -21514,7 +21520,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-404234ea-0891-46-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-bc8dbfaa-18d0-4a-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -24238,20 +24244,20 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-404234ea-0891-46"><code id="code-block-404234ea-0891-46-inner"><span class="line"><span style="color:#81A1C1">&#x3C;div</span><span style="color:#8FBCBB"> flow-controller</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">counter</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-bc8dbfaa-18d0-4a"><code id="code-block-bc8dbfaa-18d0-4a-inner"><span class="line"><span style="color:#81A1C1">&#x3C;div</span><span style="color:#8FBCBB"> flow-controller</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">counter</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
 <span class="line"><span style="color:#81A1C1">  &#x3C;button</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">click->counter#increment</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span><span style="color:#D8DEE9FF">+</span><span style="color:#81A1C1">&#x3C;/button></span></span>
 <span class="line"><span style="color:#81A1C1">&#x3C;/div></span></span>
 <span class="line"></span></code></pre>
           </div>
         
-<p>Just like all the other bindings in downflow, <code>flow-action</code> inherits the closest <code>context</code>, unless opted out of.</p>
-<p>If you need to opt out of the context, you can do so by doing:</p>
+<p>Just like all the other bindings in downflow, <code>flow-action</code> inherits the closest <code>scope</code>, unless opted out of.</p>
+<p>If you need to opt out of the scope, you can do so by doing:</p>
 
           <div class="code-block">
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-493fec9e-6604-41-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-7b367eca-4a68-47-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -26975,20 +26981,23 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-493fec9e-6604-41"><code id="code-block-493fec9e-6604-41-inner"><span class="line"><span style="color:#D8DEE9FF">flow-action="click->$context#doThing"</span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-7b367eca-4a68-47"><code id="code-block-7b367eca-4a68-47-inner"><span class="line"><span style="color:#D8DEE9FF">flow-action="click->$app#doThing"</span></span>
+<span class="line"><span style="color:#D8DEE9FF">flow-action="submit->$form#reset"</span></span>
+<span class="line"><span style="color:#D8DEE9FF">flow-action="submit->foo#doThing"</span></span>
 <span class="line"></span></code></pre>
           </div>
         
-<p>There are 2 &quot;keywords&quot; in downflow.</p>
-<p><code>$context</code> and <code>$form</code>. Everything else is bare names.</p>
+<p>Otherwise, <code>click#doThing</code> will always use the current &quot;scope&quot;</p>
+<p>There are 3 &quot;keywords&quot; in downflow for scopes.</p>
+<p><code>$app</code>, <code>$form</code>, and <code>$formFields</code>. Everything else is bare names.</p>
 <h2 id="nested-functions"><a href="#nested-functions">#</a> Nested functions</h2>
-<p>The function name can be chained on a controller or on <code>application.context</code>.</p>
+<p>The function name can be chained on a controller or on <code>application.state</code>.</p>
 
           <div class="code-block">
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-7b9d493c-98c7-40-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-048eb2e0-fc92-4c-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -29712,11 +29721,11 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-7b9d493c-98c7-40"><code id="code-block-7b9d493c-98c7-40-inner"><span class="line"><span style="color:#81A1C1">&#x3C;button</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">click#modal.close</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span><span style="color:#D8DEE9FF">Close</span><span style="color:#81A1C1">&#x3C;/button></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-048eb2e0-fc92-4c"><code id="code-block-048eb2e0-fc92-4c-inner"><span class="line"><span style="color:#81A1C1">&#x3C;button</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">click#modal.close</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span><span style="color:#D8DEE9FF">Close</span><span style="color:#81A1C1">&#x3C;/button></span></span>
 <span class="line"></span></code></pre>
           </div>
         
-<p>Calls <code>application.context.modal.close()</code>.</p>
+<p>Calls <code>application.state.modal.close()</code>.</p>
 <h2 id="key-modifiers"><a href="#key-modifiers">#</a> Key modifiers</h2>
 <p>Add <code>.modifier</code> to a keyboard event to only fire on a specific key.</p>
 
@@ -29724,7 +29733,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-af11e8ad-10f2-46-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-d4622449-93c2-49-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -32448,7 +32457,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-af11e8ad-10f2-46"><code id="code-block-af11e8ad-10f2-46-inner"><span class="line"><span style="color:#81A1C1">&#x3C;input</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">keydown.esc->modal#close</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-d4622449-93c2-49"><code id="code-block-d4622449-93c2-49-inner"><span class="line"><span style="color:#81A1C1">&#x3C;input</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">keydown.esc->modal#close</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
 <span class="line"></span></code></pre>
           </div>
         
@@ -32459,7 +32468,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-1877eea8-a409-4c-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-d346e921-ac29-4d-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -35183,7 +35192,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-1877eea8-a409-4c"><code id="code-block-1877eea8-a409-4c-inner"><span class="line"><span style="color:#81A1C1">&#x3C;input</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">keydown.shift+ctrl+esc->modal#close</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-d346e921-ac29-4d"><code id="code-block-d346e921-ac29-4d-inner"><span class="line"><span style="color:#81A1C1">&#x3C;input</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">keydown.shift+ctrl+esc->modal#close</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
 <span class="line"></span></code></pre>
           </div>
         
@@ -35196,7 +35205,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-6898b194-14c8-45-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-d66ff43f-4c3f-4f-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -37920,7 +37929,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-6898b194-14c8-45"><code id="code-block-6898b194-14c8-45-inner"><span class="line"><span style="color:#81A1C1">&#x3C;div</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">click@document->menu#close</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span><span style="color:#D8DEE9FF">...</span><span style="color:#81A1C1">&#x3C;/div></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-d66ff43f-4c3f-4f"><code id="code-block-d66ff43f-4c3f-4f-inner"><span class="line"><span style="color:#81A1C1">&#x3C;div</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">click@document->menu#close</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span><span style="color:#D8DEE9FF">...</span><span style="color:#81A1C1">&#x3C;/div></span></span>
 <span class="line"><span style="color:#81A1C1">&#x3C;div</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">resize@window->gallery#layout</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span><span style="color:#D8DEE9FF">...</span><span style="color:#81A1C1">&#x3C;/div></span></span>
 <span class="line"></span></code></pre>
           </div>
@@ -37932,7 +37941,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-878d20e0-c6fd-4f-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-479315eb-7262-44-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -40656,7 +40665,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-878d20e0-c6fd-4f"><code id="code-block-878d20e0-c6fd-4f-inner"><span class="line"><span style="color:#81A1C1">&#x3C;div</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">scroll->gallery#layout:!passive</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span><span style="color:#D8DEE9FF">...</span><span style="color:#81A1C1">&#x3C;/div></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-479315eb-7262-44"><code id="code-block-479315eb-7262-44-inner"><span class="line"><span style="color:#81A1C1">&#x3C;div</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">scroll->gallery#layout:!passive</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span><span style="color:#D8DEE9FF">...</span><span style="color:#81A1C1">&#x3C;/div></span></span>
 <span class="line"><span style="color:#81A1C1">&#x3C;div</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">click->gallery#open:capture:!passive</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span><span style="color:#D8DEE9FF">...</span><span style="color:#81A1C1">&#x3C;/div></span></span>
 <span class="line"></span></code></pre>
           </div>
@@ -40668,7 +40677,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-96a8995f-d597-4a-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-9afd7ab5-261b-4b-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -43392,7 +43401,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-96a8995f-d597-4a"><code id="code-block-96a8995f-d597-4a-inner"><span class="line"><span style="color:#81A1C1">&#x3C;input</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">focus->form#highlight blur->form#unhighlight</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-9afd7ab5-261b-4b"><code id="code-block-9afd7ab5-261b-4b-inner"><span class="line"><span style="color:#81A1C1">&#x3C;input</span><span style="color:#8FBCBB"> flow-action</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">focus->form#highlight blur->form#unhighlight</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
 <span class="line"></span></code></pre>
           </div>
         

@@ -3748,12 +3748,12 @@ wa-page::part(menu) {
     }
 
     window.application ||= {}
-    window.application.context = {
+    window.application.state = {
       packageManager: toPackageManager(sessionStorage.getItem("packageManager")),
       setPackageManager (e) {
         let packageManager = toPackageManager(e.detail?.name)
         sessionStorage.setItem("packageManager", packageManager)
-        window.application.context.packageManager = packageManager
+        window.application.state.packageManager = packageManager
       },
       color: {
         mode: null,
@@ -3764,26 +3764,26 @@ wa-page::part(menu) {
           const target = e.target
           if (!target) { return }
 
-          const context = window.application.context.color
+          const state = window.application.state.color
 
           let mode = target.value
 
           if (e.type === "change") {
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
             return
           }
 
           const clickedMode = mode
-          const currentMode = context.mode
+          const currentMode = state.mode
           if (clickedMode === currentMode) {
             mode = clickedMode === "dark" ? "light" : "dark"
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
           }
         },
         toggleMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           let mode = color.mode
           if (mode === "dark") {
             mode = "light"
@@ -3799,19 +3799,19 @@ wa-page::part(menu) {
         },
         setMode (mode) {
           document.documentElement.classList.toggle("wa-dark", mode === "dark")
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.mode = mode
           color.light = mode === "light"
           color.dark = mode === "dark"
         },
         storeMode (mode) {
-           globalThis.sessionStorage.setItem(window.application.context.color.sessionKey, mode)
+           globalThis.sessionStorage.setItem(window.application.state.color.sessionKey, mode)
         },
         getMode (mode) {
-           return globalThis.sessionStorage.getItem(window.application.context.color.sessionKey)
+           return globalThis.sessionStorage.getItem(window.application.state.color.sessionKey)
         },
         setInitialMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.light = false
           color.dark = false
           color.mode = null
@@ -3826,7 +3826,7 @@ wa-page::part(menu) {
       }
     }
 
-    window.application.context.color.setInitialMode()
+    window.application.state.color.setInitialMode()
   })();
 </script>
 
@@ -3835,7 +3835,7 @@ wa-page::part(menu) {
     
     <link rel="modulepreload" href="/downflow/assets/search/pagefind/pagefind.js">
     
-      <link rel="modulepreload" href="/downflow/assets/bundles/chunk-IKX6TAZV.js">
+      <link rel="modulepreload" href="/downflow/assets/bundles/chunk-YIG2GLQL.js">
     
       <link rel="modulepreload" href="/downflow/assets/bundles/chunk-RR3RQRRX.js">
     
@@ -15923,6 +15923,12 @@ wa-page::part(menu) {
               
             >
               Two Way Binding
+            </a>
+          </li><li>
+            <a               href="/downflow/docs/learn/seeding-state/"
+              
+            >
+              Seeding State
             </a>
           </li><li>
             <a               href="/downflow/docs/learn/filters/"

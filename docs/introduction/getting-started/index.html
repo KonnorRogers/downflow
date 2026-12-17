@@ -3748,12 +3748,12 @@ wa-page::part(menu) {
     }
 
     window.application ||= {}
-    window.application.context = {
+    window.application.state = {
       packageManager: toPackageManager(sessionStorage.getItem("packageManager")),
       setPackageManager (e) {
         let packageManager = toPackageManager(e.detail?.name)
         sessionStorage.setItem("packageManager", packageManager)
-        window.application.context.packageManager = packageManager
+        window.application.state.packageManager = packageManager
       },
       color: {
         mode: null,
@@ -3764,26 +3764,26 @@ wa-page::part(menu) {
           const target = e.target
           if (!target) { return }
 
-          const context = window.application.context.color
+          const state = window.application.state.color
 
           let mode = target.value
 
           if (e.type === "change") {
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
             return
           }
 
           const clickedMode = mode
-          const currentMode = context.mode
+          const currentMode = state.mode
           if (clickedMode === currentMode) {
             mode = clickedMode === "dark" ? "light" : "dark"
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
           }
         },
         toggleMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           let mode = color.mode
           if (mode === "dark") {
             mode = "light"
@@ -3799,19 +3799,19 @@ wa-page::part(menu) {
         },
         setMode (mode) {
           document.documentElement.classList.toggle("wa-dark", mode === "dark")
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.mode = mode
           color.light = mode === "light"
           color.dark = mode === "dark"
         },
         storeMode (mode) {
-           globalThis.sessionStorage.setItem(window.application.context.color.sessionKey, mode)
+           globalThis.sessionStorage.setItem(window.application.state.color.sessionKey, mode)
         },
         getMode (mode) {
-           return globalThis.sessionStorage.getItem(window.application.context.color.sessionKey)
+           return globalThis.sessionStorage.getItem(window.application.state.color.sessionKey)
         },
         setInitialMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.light = false
           color.dark = false
           color.mode = null
@@ -3826,7 +3826,7 @@ wa-page::part(menu) {
       }
     }
 
-    window.application.context.color.setInitialMode()
+    window.application.state.color.setInitialMode()
   })();
 </script>
 
@@ -3835,7 +3835,7 @@ wa-page::part(menu) {
     
     <link rel="modulepreload" href="/downflow/assets/search/pagefind/pagefind.js">
     
-      <link rel="modulepreload" href="/downflow/assets/bundles/chunk-IKX6TAZV.js">
+      <link rel="modulepreload" href="/downflow/assets/bundles/chunk-YIG2GLQL.js">
     
       <link rel="modulepreload" href="/downflow/assets/bundles/chunk-RR3RQRRX.js">
     
@@ -15929,6 +15929,12 @@ wa-page::part(menu) {
               Two Way Binding
             </a>
           </li><li>
+            <a               href="/downflow/docs/learn/seeding-state/"
+              
+            >
+              Seeding State
+            </a>
+          </li><li>
             <a               href="/downflow/docs/learn/filters/"
               
             >
@@ -19303,7 +19309,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">shell</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-b61f4472-ced1-40-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-b018af24-2a79-4e-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -22027,7 +22033,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-shell" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="shell" id="code-block-b61f4472-ced1-40"><code id="code-block-b61f4472-ced1-40-inner"><span class="line"><span style="color:#88C0D0">npm</span><span style="color:#A3BE8C"> install</span><span style="color:#A3BE8C"> downflow</span></span>
+            <pre class="shiki nord language-shell" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="shell" id="code-block-b018af24-2a79-4e"><code id="code-block-b018af24-2a79-4e-inner"><span class="line"><span style="color:#88C0D0">npm</span><span style="color:#A3BE8C"> install</span><span style="color:#A3BE8C"> downflow</span></span>
 <span class="line"></span></code></pre>
           </div>
         </wa-tab-panel>
@@ -22071,7 +22077,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">shell</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-13e53fa1-e5b8-43-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-a350be14-b8e2-4a-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -24795,7 +24801,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-shell" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="shell" id="code-block-13e53fa1-e5b8-43"><code id="code-block-13e53fa1-e5b8-43-inner"><span class="line"><span style="color:#88C0D0">pnpm</span><span style="color:#A3BE8C"> add</span><span style="color:#A3BE8C"> downflow</span></span>
+            <pre class="shiki nord language-shell" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="shell" id="code-block-a350be14-b8e2-4a"><code id="code-block-a350be14-b8e2-4a-inner"><span class="line"><span style="color:#88C0D0">pnpm</span><span style="color:#A3BE8C"> add</span><span style="color:#A3BE8C"> downflow</span></span>
 <span class="line"></span></code></pre>
           </div>
         </wa-tab-panel>
@@ -24839,7 +24845,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">shell</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-e8388a58-ec91-45-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-fccb4edc-3260-44-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -27563,7 +27569,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-shell" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="shell" id="code-block-e8388a58-ec91-45"><code id="code-block-e8388a58-ec91-45-inner"><span class="line"><span style="color:#88C0D0">yarn</span><span style="color:#A3BE8C"> add</span><span style="color:#A3BE8C"> downflow</span></span>
+            <pre class="shiki nord language-shell" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="shell" id="code-block-fccb4edc-3260-44"><code id="code-block-fccb4edc-3260-44-inner"><span class="line"><span style="color:#88C0D0">yarn</span><span style="color:#A3BE8C"> add</span><span style="color:#A3BE8C"> downflow</span></span>
 <span class="line"></span></code></pre>
           </div>
         </wa-tab-panel>
@@ -27575,7 +27581,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-6c0449e7-6324-47-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-5cd83697-3405-4c-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -30299,7 +30305,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-6c0449e7-6324-47"><code id="code-block-6c0449e7-6324-47-inner"><span class="line"><span style="color:#81A1C1">&#x3C;script</span><span style="color:#8FBCBB"> type</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">module</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-5cd83697-3405-4c"><code id="code-block-5cd83697-3405-4c-inner"><span class="line"><span style="color:#81A1C1">&#x3C;script</span><span style="color:#8FBCBB"> type</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">module</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
 <span class="line"><span style="color:#81A1C1">  import</span><span style="color:#ECEFF4"> {</span><span style="color:#8FBCBB"> Controller</span><span style="color:#ECEFF4">,</span><span style="color:#8FBCBB"> Application</span><span style="color:#ECEFF4"> }</span><span style="color:#81A1C1"> from</span><span style="color:#ECEFF4"> '</span><span style="color:#A3BE8C">https://cdn.jsdelivr.net/npm/downflow@1.0.0/bundles/all.js/+esm</span><span style="color:#ECEFF4">'</span></span>
 <span class="line"><span style="color:#81A1C1">  const</span><span style="color:#D8DEE9"> application</span><span style="color:#81A1C1"> =</span><span style="color:#D8DEE9"> Application</span><span style="color:#ECEFF4">.</span><span style="color:#88C0D0">start</span><span style="color:#D8DEE9FF">()</span></span>
 <span class="line"><span style="color:#81A1C1">&#x3C;/script></span></span>
@@ -30312,7 +30318,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">js</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-8d06c744-d0f1-4d-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-aec3470d-e4d9-49-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -33036,7 +33042,7 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-js" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="js" id="code-block-8d06c744-d0f1-4d"><code id="code-block-8d06c744-d0f1-4d-inner"><span class="line"><span style="color:#81A1C1">import</span><span style="color:#ECEFF4"> {</span><span style="color:#8FBCBB"> Application</span><span style="color:#ECEFF4"> }</span><span style="color:#81A1C1"> from</span><span style="color:#ECEFF4"> "</span><span style="color:#A3BE8C">downflow</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">;</span></span>
+            <pre class="shiki nord language-js" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="js" id="code-block-aec3470d-e4d9-49"><code id="code-block-aec3470d-e4d9-49-inner"><span class="line"><span style="color:#81A1C1">import</span><span style="color:#ECEFF4"> {</span><span style="color:#8FBCBB"> Application</span><span style="color:#ECEFF4"> }</span><span style="color:#81A1C1"> from</span><span style="color:#ECEFF4"> "</span><span style="color:#A3BE8C">downflow</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">;</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#81A1C1">const</span><span style="color:#D8DEE9"> application</span><span style="color:#81A1C1"> =</span><span style="color:#D8DEE9"> Application</span><span style="color:#ECEFF4">.</span><span style="color:#88C0D0">start</span><span style="color:#D8DEE9FF">()</span><span style="color:#81A1C1">;</span></span>
 <span class="line"></span></code></pre>
@@ -33045,10 +33051,10 @@ wa-page::part(menu) {
 <p>Downflow will now start watching your page via a <code>MutationObserver</code> and any <code>flow-*</code> attributes added will be automatically upgraded.</p>
 <p>But this by itself doesn't really do anything. Lets get into how we can start doing the fun things with downflow!</p>
 <h2 id="adding-state"><a href="#adding-state">#</a> Adding state</h2>
-<p>State lives on <code>application.context</code>. Under the hood, it is a deeply reactive proxy object using <code>@vue/reactivity</code>. This is <em>generally</em> an implementation detail, but useful to know if you are using a library that compares object equality.</p>
+<p>State lives on <code>application.state</code>. Under the hood, it is a deeply reactive proxy object using <code>@vue/reactivity</code>. This is <em>generally</em> an implementation detail, but useful to know if you are using a library that compares object equality.</p>
 <h2 id="the-canonical-counter"><a href="#the-canonical-counter">#</a> The canonical counter</h2>
 <p>What reactive state tutorial is complete without a counter?</p>
-<p>The below is how you could setup a counter. <code>application.context</code> can also have functions attached and those functions can modify state.</p>
+<p>The below is how you could setup a counter. <code>application.state</code> can also have functions attached and those functions can modify state.</p>
 <div style="position: relative;">
 <wa-zoomable-frame   with-theme-sync srcdoc="
 &lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;UTF-8&quot;&gt;
@@ -36797,12 +36803,12 @@ wa-page::part(menu) {
     }
 
     window.application ||= {}
-    window.application.context = {
+    window.application.state = {
       packageManager: toPackageManager(sessionStorage.getItem(&quot;packageManager&quot;)),
       setPackageManager (e) {
         let packageManager = toPackageManager(e.detail?.name)
         sessionStorage.setItem(&quot;packageManager&quot;, packageManager)
-        window.application.context.packageManager = packageManager
+        window.application.state.packageManager = packageManager
       },
       color: {
         mode: null,
@@ -36813,26 +36819,26 @@ wa-page::part(menu) {
           const target = e.target
           if (!target) { return }
 
-          const context = window.application.context.color
+          const state = window.application.state.color
 
           let mode = target.value
 
           if (e.type === &quot;change&quot;) {
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
             return
           }
 
           const clickedMode = mode
-          const currentMode = context.mode
+          const currentMode = state.mode
           if (clickedMode === currentMode) {
             mode = clickedMode === &quot;dark&quot; ? &quot;light&quot; : &quot;dark&quot;
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
           }
         },
         toggleMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           let mode = color.mode
           if (mode === &quot;dark&quot;) {
             mode = &quot;light&quot;
@@ -36848,19 +36854,19 @@ wa-page::part(menu) {
         },
         setMode (mode) {
           document.documentElement.classList.toggle(&quot;wa-dark&quot;, mode === &quot;dark&quot;)
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.mode = mode
           color.light = mode === &quot;light&quot;
           color.dark = mode === &quot;dark&quot;
         },
         storeMode (mode) {
-           globalThis.sessionStorage.setItem(window.application.context.color.sessionKey, mode)
+           globalThis.sessionStorage.setItem(window.application.state.color.sessionKey, mode)
         },
         getMode (mode) {
-           return globalThis.sessionStorage.getItem(window.application.context.color.sessionKey)
+           return globalThis.sessionStorage.getItem(window.application.state.color.sessionKey)
         },
         setInitialMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.light = false
           color.dark = false
           color.mode = null
@@ -36875,7 +36881,7 @@ wa-page::part(menu) {
       }
     }
 
-    window.application.context.color.setInitialMode()
+    window.application.state.color.setInitialMode()
   })();
 &lt;/script&gt;
 
@@ -36886,13 +36892,13 @@ wa-page::part(menu) {
 
   const application = Application.start();
 
-  application.context = {
+  application.state = {
     count: 0,
     increment() {
-      application.context.count++;
+      application.state.count++;
     },
     decrement() {
-      application.context.count--;
+      application.state.count--;
     },
   };
 &lt;/script&gt;
@@ -40758,12 +40764,12 @@ wa-page::part(menu) {
     }
 
     window.application ||= {}
-    window.application.context = {
+    window.application.state = {
       packageManager: toPackageManager(sessionStorage.getItem(&quot;packageManager&quot;)),
       setPackageManager (e) {
         let packageManager = toPackageManager(e.detail?.name)
         sessionStorage.setItem(&quot;packageManager&quot;, packageManager)
-        window.application.context.packageManager = packageManager
+        window.application.state.packageManager = packageManager
       },
       color: {
         mode: null,
@@ -40774,26 +40780,26 @@ wa-page::part(menu) {
           const target = e.target
           if (!target) { return }
 
-          const context = window.application.context.color
+          const state = window.application.state.color
 
           let mode = target.value
 
           if (e.type === &quot;change&quot;) {
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
             return
           }
 
           const clickedMode = mode
-          const currentMode = context.mode
+          const currentMode = state.mode
           if (clickedMode === currentMode) {
             mode = clickedMode === &quot;dark&quot; ? &quot;light&quot; : &quot;dark&quot;
-            context.setMode(mode)
-            context.storeMode(mode)
+            state.setMode(mode)
+            state.storeMode(mode)
           }
         },
         toggleMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           let mode = color.mode
           if (mode === &quot;dark&quot;) {
             mode = &quot;light&quot;
@@ -40809,19 +40815,19 @@ wa-page::part(menu) {
         },
         setMode (mode) {
           document.documentElement.classList.toggle(&quot;wa-dark&quot;, mode === &quot;dark&quot;)
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.mode = mode
           color.light = mode === &quot;light&quot;
           color.dark = mode === &quot;dark&quot;
         },
         storeMode (mode) {
-           globalThis.sessionStorage.setItem(window.application.context.color.sessionKey, mode)
+           globalThis.sessionStorage.setItem(window.application.state.color.sessionKey, mode)
         },
         getMode (mode) {
-           return globalThis.sessionStorage.getItem(window.application.context.color.sessionKey)
+           return globalThis.sessionStorage.getItem(window.application.state.color.sessionKey)
         },
         setInitialMode () {
-          const color = window.application.context.color
+          const color = window.application.state.color
           color.light = false
           color.dark = false
           color.mode = null
@@ -40836,7 +40842,7 @@ wa-page::part(menu) {
       }
     }
 
-    window.application.context.color.setInitialMode()
+    window.application.state.color.setInitialMode()
   })();
 &lt;/script&gt;
 
@@ -40847,13 +40853,13 @@ wa-page::part(menu) {
 
   const application = Application.start();
 
-  application.context = {
+  application.state = {
     count: 0,
     increment() {
-      application.context.count++;
+      application.state.count++;
     },
     decrement() {
-      application.context.count--;
+      application.state.count--;
     },
   };
 &lt;/script&gt;
@@ -43977,7 +43983,7 @@ wa-page::part(menu) {
             <div class="code-block-actions">
               <div class="code-block-lang">html</div>
               <div class="code-block-copy">
-                <wa-copy-button  from="code-block-dd8b8def-54a7-43-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
+                <wa-copy-button  from="code-block-c85734cd-abf9-45-inner" did-ssr tooltip-placement="top" tooltip="full"><template shadowroot="open" shadowrootmode="open"><style>
   :host {
     box-sizing: border-box;
   }
@@ -46701,18 +46707,18 @@ wa-page::part(menu) {
     <!--/lit-part--></template></wa-copy-button>
               </div>
             </div>
-            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-dd8b8def-54a7-43"><code id="code-block-dd8b8def-54a7-43-inner"><span class="line"><span style="color:#81A1C1">&#x3C;script</span><span style="color:#8FBCBB"> type</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">module</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
+            <pre class="shiki nord language-html" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0" data-lang="html" id="code-block-c85734cd-abf9-45"><code id="code-block-c85734cd-abf9-45-inner"><span class="line"><span style="color:#81A1C1">&#x3C;script</span><span style="color:#8FBCBB"> type</span><span style="color:#ECEFF4">=</span><span style="color:#ECEFF4">"</span><span style="color:#A3BE8C">module</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">></span></span>
 <span class="line"><span style="color:#81A1C1">  import</span><span style="color:#ECEFF4"> {</span><span style="color:#8FBCBB"> Application</span><span style="color:#ECEFF4"> }</span><span style="color:#81A1C1"> from</span><span style="color:#ECEFF4"> "</span><span style="color:#A3BE8C">downflow</span><span style="color:#ECEFF4">"</span><span style="color:#81A1C1">;</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#81A1C1">  const</span><span style="color:#D8DEE9"> application</span><span style="color:#81A1C1"> =</span><span style="color:#D8DEE9"> Application</span><span style="color:#ECEFF4">.</span><span style="color:#88C0D0">start</span><span style="color:#D8DEE9FF">()</span><span style="color:#81A1C1">;</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:#D8DEE9">  application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">context</span><span style="color:#81A1C1"> =</span><span style="color:#ECEFF4"> {</span></span>
+<span class="line"><span style="color:#D8DEE9">  application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">state</span><span style="color:#81A1C1"> =</span><span style="color:#ECEFF4"> {</span></span>
 <span class="line"><span style="color:#88C0D0">    count</span><span style="color:#ECEFF4">:</span><span style="color:#B48EAD"> 0</span><span style="color:#ECEFF4">,</span></span>
 <span class="line"><span style="color:#88C0D0">    increment</span><span style="color:#ECEFF4">()</span><span style="color:#ECEFF4"> {</span></span>
-<span class="line"><span style="color:#D8DEE9">      application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">context</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">count</span><span style="color:#81A1C1">++;</span></span>
+<span class="line"><span style="color:#D8DEE9">      application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">state</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">count</span><span style="color:#81A1C1">++;</span></span>
 <span class="line"><span style="color:#ECEFF4">    },</span></span>
 <span class="line"><span style="color:#88C0D0">    decrement</span><span style="color:#ECEFF4">()</span><span style="color:#ECEFF4"> {</span></span>
-<span class="line"><span style="color:#D8DEE9">      application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">context</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">count</span><span style="color:#81A1C1">--;</span></span>
+<span class="line"><span style="color:#D8DEE9">      application</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">state</span><span style="color:#ECEFF4">.</span><span style="color:#D8DEE9">count</span><span style="color:#81A1C1">--;</span></span>
 <span class="line"><span style="color:#ECEFF4">    },</span></span>
 <span class="line"><span style="color:#ECEFF4">  }</span><span style="color:#81A1C1">;</span></span>
 <span class="line"><span style="color:#81A1C1">&#x3C;/script></span></span>
@@ -46728,12 +46734,12 @@ wa-page::part(menu) {
 <p>The above code introduces a few concepts, so we'll walk through them.</p>
 <ul>
 <li><code>flow-action</code> is used to handle events. It is a DSL for reacting to various events. You can listen for multiple events with a space separated list.</li>
-<li><code>flow-text</code> reads the closest <code>context</code> and sets the <code>textContent</code> property of the element its attached to.</li>
+<li><code>flow-text</code> reads the closest <code>state</code> and sets the <code>textContent</code> property of the element its attached to.</li>
 </ul>
 <h2 id="further-reading"><a href="#further-reading">#</a> Further Reading</h2>
 <ul>
 <li><a href="/downflow/docs/learn/actions/">Actions</a> covers everything <code>flow-action</code> can do: key modifiers, <code>@window</code>, listener options, and more.</li>
-<li><a href="/downflow/docs/learn/forms/">Forms</a> covers the <code>$form</code> live binding.</li>
+<li><a href="/downflow/docs/learn/forms/">Forms</a> covers the <code>$formFields</code> live binding.</li>
 <li><a href="/downflow/docs/references/attributes/">Attributes</a> covers all attributes available in downflow.</li>
 </ul>
 

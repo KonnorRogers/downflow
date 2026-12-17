@@ -1,7 +1,7 @@
 import {
   Application,
   Controller
-} from "./chunk-IKX6TAZV.js";
+} from "./chunk-YIG2GLQL.js";
 import {
   __publicField
 } from "./chunk-RR3RQRRX.js";
@@ -22104,7 +22104,7 @@ if (typeof window !== "undefined") {
 
 // docs/assets/js/index.js
 var application = new Application();
-application.context = window?.application?.context;
+application.state = window?.application?.state;
 window.application = application;
 application.start();
 var QuickSearchButton = class extends HTMLElement {
@@ -22127,7 +22127,7 @@ var ColorSwitcherController = class extends Controller {
         return ["input", "textarea"].includes(el?.tagName?.toLowerCase()) || el.hasAttribute?.("contenteditable") || el.getAttribute?.("role") === "textbox";
       })) {
         event.preventDefault();
-        window.application.context.color.toggleMode();
+        window.application.state.color.toggleMode();
       }
     });
   }
@@ -22189,7 +22189,7 @@ function handleBodySwap(e10) {
   document.documentElement.classList.remove("js-loaded");
   updateMenu(newBody);
   updatePage(newBody);
-  const { light, dark, mode } = application.context.color;
+  const { light, dark, mode } = application.state.color;
   application.reconcile();
 }
 document.addEventListener("driveshaft:before-replace", handleBodySwap);

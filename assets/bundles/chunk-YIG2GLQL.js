@@ -1489,7 +1489,7 @@ var Controller = class {
       /** @type {typeof Controller} */
       this.constructor
     );
-    if (!ctor.__finalized__) {
+    if (!Object.hasOwn(ctor, "__finalized__") || !ctor.__finalized__) {
       ctor.__finalized__ = true;
       ctor.targets.forEach((targetName) => {
         Object.defineProperties(ctor.prototype, {
@@ -1519,17 +1519,17 @@ var Controller = class {
     this.application = application;
     this.controllerName = controllerName;
     this.isConnected = false;
-    this._contextRef = ref({});
+    this._stateRef = ref({});
   }
-  get context() {
-    return this._contextRef.value;
+  get state() {
+    return this._stateRef.value;
   }
-  set context(obj) {
+  set state(obj) {
     if (isRef(obj)) {
-      this._contextRef.value = obj.value;
+      this._stateRef.value = obj.value;
       return;
     }
-    this._contextRef.value = obj;
+    this._stateRef.value = obj;
   }
   /**
    * Finds the closest form element.
@@ -1542,7 +1542,10 @@ var Controller = class {
     }
     const formAttr = this.element?.getAttribute?.("form");
     if (formAttr) {
-      return this.element.querySelector(`#${formAttr}`);
+      return (
+        /** @type {HTMLElement} */
+        this.element.getRootNode()?.querySelector?.(`#${formAttr}`)
+      );
     }
     return this.element.closest("form") || null;
   }
@@ -1552,6 +1555,13 @@ var Controller = class {
       return null;
     }
     return new FormData(form);
+  }
+  get formState() {
+    const form = this.form;
+    if (form) {
+      return this.application._fieldsForForm(this.form);
+    }
+    return null;
   }
   initialize() {
   }
@@ -1571,7 +1581,10 @@ __publicField(Controller, "targets", []);
  * @type {string | null | undefined}
  */
 __publicField(Controller, "controllerName");
-__publicField(Controller, "__finalized__", false);
+/**
+ * @type {undefined | boolean}
+ */
+__publicField(Controller, "__finalized__");
 function capitalize2(str) {
   return str[0].toUpperCase() + str.slice(1, str.length);
 }
@@ -1615,7 +1628,12 @@ var StringScanner = class {
   peek(distance = 1) {
     let str = "";
     for (let i = 1; i <= distance; i++) {
-      str += this.input[this.cursor + i];
+      const char = this.input[this.cursor + i];
+      if (char == null) {
+        break;
+      } else {
+        str += char;
+      }
     }
     return str;
   }
@@ -1786,6 +1804,9 @@ var ActionParser = class {
     } else {
       scanner.pop(2);
     }
+    if (scanner.currentCharacter === "*") {
+      scanner.pop();
+    }
     if (scanner.currentCharacter === "#") {
       return null;
     }
@@ -1811,6 +1832,10 @@ var ActionParser = class {
     scanner.pop();
     while (!scanner.done) {
       if (scanner.peek(2) === "->") {
+        globalTarget += scanner.pop();
+        return globalTarget;
+      }
+      if (scanner.peek(1) === "#") {
         globalTarget += scanner.pop();
         return globalTarget;
       }
@@ -1885,6 +1910,30 @@ var EffectScheduler = class {
 };
 
 // exports/application.js
+var SEEDS = 'script[type="application/json"][flow-state]';
+var UNSAFE_KEYS = ["__proto__", "constructor", "prototype"];
+function isObject2(v) {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
+function merge(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (UNSAFE_KEYS.includes(key)) {
+      continue;
+    }
+    const own = Object.getOwnPropertyDescriptor(target, key);
+    if (own?.get && !own.set) {
+      continue;
+    }
+    if (typeof own?.value === "function") {
+      continue;
+    }
+    if (isObject2(value) && isObject2(target[key])) {
+      merge(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+}
 function dig(obj, ...args) {
   let current = obj;
   for (const key of args) {
@@ -1892,6 +1941,16 @@ function dig(obj, ...args) {
     current = current[key];
   }
   return current;
+}
+var CACHE_LIMIT = 2e3;
+function cached(map, key, compute) {
+  let value = map.get(key);
+  if (value === void 0) {
+    if (map.size >= CACHE_LIMIT) map.clear();
+    value = compute();
+    map.set(key, value);
+  }
+  return value;
 }
 function dig_p(obj, ...args) {
   let current = obj;
@@ -1923,64 +1982,70 @@ var Application = class {
     }
     if (!(options.rootElement instanceof Element)) {
       throw new Error(
-        `The rootElement must an Element. Was given ${options.rootElement}`
+        `The rootElement must be an Element or ShadowRoot. Was given ${options.rootElement}`
       );
     }
     this.rootElement = options.rootElement;
     this.handleMutations = this.handleMutations.bind(this);
-    this._controllerIds = /* @__PURE__ */ new WeakMap();
+    this._controllerIds = new ClearableWeakMap();
     this._controllerSequentialId = 0;
     this._controllerConstructorMap = /* @__PURE__ */ new Map();
     this._actionListenerMap = /* @__PURE__ */ new Map();
-    this._controllerInstanceMap = /* @__PURE__ */ new Map();
-    this._targetConnectionMap = /* @__PURE__ */ new Map();
+    this._controllerInstanceMap = new ClearableWeakMap();
+    this._connectedElements = /* @__PURE__ */ new Set();
+    this._targetConnectionMap = new ClearableWeakMap();
+    this._targetOwners = /* @__PURE__ */ new Map();
     this._bindingSignatures = /* @__PURE__ */ new Map();
     this.started = false;
     this._pauseCount = 0;
+    this._pendingRecords = [];
+    this._reconcileQueued = false;
+    this._textBindingCache = /* @__PURE__ */ new Map();
+    this._referenceCache = /* @__PURE__ */ new Map();
+    this._actionCache = /* @__PURE__ */ new Map();
+    this._seededScripts = /* @__PURE__ */ new WeakMap();
+    this._seededText = /* @__PURE__ */ new WeakSet();
+    this._bindingInfo = /* @__PURE__ */ new Map();
+    this.scopeAttribute = "flow-scope";
+    this.bindAttribute = "flow-bind";
+    this.controllerAttribute = "flow-controller";
     this.getControllerBinding = (node) => {
-      return node.getAttribute?.("flow-controller");
+      return node.getAttribute?.(this.controllerAttribute);
     };
+    this.targetAttribute = "flow-target";
+    this.textAttribute = "flow-text";
+    this.actionAttribute = "flow-action";
     this.getTargetBinding = (node) => {
-      return node.getAttribute?.(`flow-target`)?.split(/\s+/);
+      return node.getAttribute?.(this.targetAttribute);
     };
     this.getTextBinding = (node) => {
-      return node.getAttribute?.("flow-text");
+      return node.getAttribute?.(this.textAttribute);
     };
     this.parseTextBinding = (el) => {
       const binding = this.getTextBinding(el);
       if (!binding) {
         return null;
       }
-      const filters = [];
-      let key = binding.trim();
-      binding.split("|").forEach((str, index) => {
-        if (index === 0) {
-          key = str.trim();
-        } else {
-          filters.push(str);
-        }
+      const { key, filters } = cached(this._textBindingCache, binding, () => {
+        const [first, ...rest] = binding.split("|");
+        return { key: first.trim(), filters: rest.map((str) => str.trim()) };
       });
-      let value = this.resolveValue(el, key);
-      filters.forEach((key2) => {
-        const callback = this.filters[key2.trim()];
-        if (typeof callback === "function") {
-          value = callback(value);
-          return;
-        }
-      });
+      let value = this.resolveFiltered(el, binding);
       return value == null ? "" : String(value);
     };
     this.getActionBinding = (node) => {
-      return node.getAttribute?.("flow-action");
+      return node.getAttribute?.(this.actionAttribute);
     };
-    this.getContextBinding = (node) => {
-      return node.getAttribute?.("flow-context");
+    this.getScopeBinding = (node) => {
+      return node.getAttribute?.(this.scopeAttribute);
     };
+    this.attributeBindingAttribute = "flow-attr";
     this.getAttributeBinding = (node) => {
-      return node.getAttribute?.("flow-attr");
+      return node.getAttribute?.(this.attributeBindingAttribute);
     };
+    this.propertyBindingAttribute = "flow-prop";
     this.getPropertyBinding = (node) => {
-      return node.getAttribute?.("flow-prop");
+      return node.getAttribute?.(this.propertyBindingAttribute);
     };
     this.modifierSchema = /** @const */
     {
@@ -2002,8 +2067,8 @@ var Application = class {
       end: `End`,
       page_up: `PageUp`,
       page_down: `PageDown`,
-      [`[a-z]`]: /[a-z]/,
-      [`[0-9]`]: /[0-9]/
+      [`[a-z]`]: /^[a-z]$/,
+      [`[0-9]`]: /^[0-9]$/
     };
     this.twoWayBindingSchema = {
       "input[type='checkbox']": (element) => {
@@ -2045,6 +2110,9 @@ var Application = class {
             /** @type {HTMLSelectElement} */
             el
           );
+          if (!element.multiple) {
+            return element.value;
+          }
           return Array.from(element.selectedOptions, (o) => o.value);
         }
       ),
@@ -2055,13 +2123,14 @@ var Application = class {
         );
       }
     };
-    this._contextRef = ref({});
+    this._stateRef = ref({});
     this.forms = document.forms;
     this.effectScheduler = new EffectScheduler((fn) => this.flushChanges(fn));
     this._bindingScopes = /* @__PURE__ */ new Map();
     this._formState = /* @__PURE__ */ new WeakMap();
+    this._resettingForms = /* @__PURE__ */ new WeakSet();
     this.formEvents = ["change", "input"];
-    this.eventUpdateContext = (e) => {
+    this.eventUpdateScope = (e) => {
       const target = (
         /** @type {HTMLInputElement | null} */
         e.target
@@ -2069,84 +2138,129 @@ var Application = class {
       if (!target) {
         return;
       }
-      this.updateBindingsForElement(target);
+      this._writeState(target);
+      this._syncFormFields(target);
     };
     this.filters = {};
+    const self2 = this;
+    this.eventResetForm = (e) => {
+      const form = (
+        /** @type {HTMLFormElement} */
+        e.target
+      );
+      this._resettingForms.add(form);
+      setTimeout(() => {
+        this._resettingForms.delete(form);
+        if (!this.started || e.defaultPrevented) return;
+        for (const el of form.elements) {
+          if (el.hasAttribute(this.bindAttribute)) {
+            const input = (
+              /** @type {HTMLInputElement} */
+              el
+            );
+            const target = this._bindingTarget(el);
+            const noRadioChecked = input.type === "radio" && !Array.from(form.elements).some((other) => {
+              const o = (
+                /** @type {HTMLInputElement} */
+                other
+              );
+              return o.name === input.name && o.checked;
+            });
+            if (noRadioChecked && target) target.obj[target.key] = null;
+            else this._writeState(el);
+          }
+          this._syncFormFields(el);
+        }
+      });
+    };
     this._effects = [
       {
         name: "__downflow__text",
         run: (el) => this._effectText(el),
         match(attributeName) {
-          return Boolean(attributeName.match(/flow-text/));
+          return attributeName.includes(self2.textAttribute);
+        },
+        references: (el) => {
+          const b = this.getTextBinding(el);
+          return b ? [b.split("|")[0].trim()] : [];
         }
       },
       {
         name: "__downflow__properties",
-        run: (el) => this._effectProperties(el),
+        run: (el) => self2._effectProperties(el),
         match(attributeName) {
-          return Boolean(attributeName.match(/flow-prop/));
+          return attributeName.includes(self2.propertyBindingAttribute);
+        },
+        references: (el) => {
+          const pairs = this._parsePairs(this.getPropertyBinding(el));
+          if (!pairs) {
+            return [];
+          }
+          return pairs.map(([, key]) => key);
         }
       },
       {
         name: "__downflow__attributes",
         run: (el) => this._effectAttributes(el),
         match(attributeName) {
-          return Boolean(attributeName.match(/flow-attr/));
+          return attributeName.includes(self2.attributeBindingAttribute);
+        },
+        references: (el) => {
+          const pairs = this._parsePairs(this.getAttributeBinding(el));
+          if (!pairs) {
+            return [];
+          }
+          return pairs.map(([, key]) => key);
+        }
+      },
+      {
+        name: "__downflow__bind",
+        run: (el) => this._effectBind(el),
+        match: (name) => name === this.bindAttribute,
+        references: (el) => {
+          const key = el.getAttribute(this.bindAttribute)?.trim();
+          return key ? [key] : [];
         }
       }
     ];
   }
-  // This function is purposely *not* run as part of an effect.
-  /**
-   * @param {Element} el
-   */
-  updateBindingsForElement(el) {
-    const bindings = this.parseBindings(el);
-    bindings.forEach((binding) => {
-      const context = this.resolveContext(el, binding.contextString);
-      const keys = binding.property.split(".");
-      const finalKey = keys.pop();
-      const obj = dig_p(context, ...keys);
-      if (finalKey && obj) {
-        obj[finalKey] = this._readFormControl(el);
-      }
-    });
-    const name = el.name;
-    if (!name) {
-      return;
-    }
-    const form = el?.form;
-    if (!form) {
-      return;
-    }
-    this._stateForForm(form)[name] = this._readFormControl(el);
+  get state() {
+    return this._stateRef.value;
   }
-  get context() {
-    return this._contextRef.value;
-  }
-  set context(ctx) {
+  set state(ctx) {
     if (isRef(ctx)) {
-      this._contextRef.value = ctx.value;
-      return;
+      this._stateRef.value = ctx.value;
+    } else {
+      this._stateRef.value = ctx;
     }
-    this._contextRef.value = ctx;
+    if (this.started) {
+      this._applySeeds();
+    }
   }
   /**
    * Flushes changes and pauses the observer.
    * @param {() => void} fn
    */
   flushChanges(fn) {
-    if (this._pauseCount === 0) {
-      this.observer?.disconnect();
+    const outermost = this._pauseCount === 0;
+    if (outermost) {
+      const pending = this.observer?.takeRecords() ?? [];
+      if (pending.length) this.handleMutations(pending);
     }
     this._pauseCount++;
     try {
       fn();
     } finally {
       this._pauseCount--;
-      if (this._pauseCount === 0 && this.started) {
-        this.observer?.takeRecords();
-        this._observe();
+      if (outermost && this.started) {
+        const records = this.observer?.takeRecords() ?? [];
+        const structural = records.filter(
+          (r) => r.type === "childList" ? hasElement(r.addedNodes) || hasElement(r.removedNodes) : this._isDownflowAttribute(
+            /** @type {string} */
+            r.attributeName
+          )
+        );
+        if (structural.length) this.handleMutations(structural);
       }
     }
   }
@@ -2156,12 +2270,21 @@ var Application = class {
    * @returns {{controllerName: string, target: string}[]}
    */
   parseTargetBinding(node) {
-    const binding = this.getTargetBinding(node);
+    let binding = this.getTargetBinding(node);
     if (!binding) {
       return [];
     }
+    if (!Array.isArray(binding)) {
+      binding = [binding];
+    }
+    const parsedBinding = binding.map((str) => {
+      return str.split(/\s+/).map((s) => s.replace(/^\*/, ""));
+    }).flat(9999);
+    if (parsedBinding.length <= 0) {
+      return [];
+    }
     const controllers = [];
-    binding.forEach((str) => {
+    parsedBinding.forEach((str) => {
       if (str.includes(".")) {
         const parsedStr = str.split(".");
         if (parsedStr[0] && parsedStr[1]) {
@@ -2177,7 +2300,7 @@ var Application = class {
   /**
    * @param {HTMLFormElement} form
    */
-  _stateForForm(form) {
+  _fieldsForForm(form) {
     let state = this._formState.get(form);
     if (!state) {
       state = reactive({});
@@ -2260,57 +2383,61 @@ var Application = class {
     return element;
   }
   /**
-   * Search upwards from current node to find closest context for a given name.
+   * Search upwards from current node to find closest scope for a given name.
    * @param {Element} root
    * @returns {string | undefined | null}
    */
-  getClosestContextString(root) {
-    let contextString = null;
+  getClosestScopeString(root) {
+    let scopeString = null;
     this.walkParentElements(root, (el) => {
-      contextString = this.getContextBinding(el);
-      if (contextString) {
+      scopeString = this.getScopeBinding(el);
+      if (scopeString) {
         return true;
       }
     });
-    return contextString;
+    return scopeString;
+  }
+  /**
+   * @param {string} key
+   * @returns {{ negatives: number, scopeString: string | null, keys: string[] }}
+   */
+  _parseReference(key) {
+    return cached(
+      this._referenceCache,
+      key,
+      () => this._parseReferenceUncached(key)
+    );
+  }
+  /**
+   * @param {string} key
+   * @returns {{ negatives: number, scopeString: string | null, keys: string[] }}
+   */
+  _parseReferenceUncached(key) {
+    let negatives = 0;
+    while (key[negatives] === "!") negatives++;
+    const keys = key.slice(negatives).split(".");
+    let scopeString = null;
+    if (keys[0].startsWith("*") || keys[0].startsWith("$")) {
+      scopeString = keys.shift() || null;
+    }
+    if (scopeString === "$form") {
+      console.warn(
+        `downflow: "$form" is the form element. Read field values with "$formFields.${keys.slice(1).join(".")}"`
+      );
+    }
+    return { negatives, scopeString, keys };
   }
   /**
    * @param {Element} el
    * @param {string | null} key
    */
   resolveValue(el, key) {
-    if (!key) {
-      return null;
-    }
-    let negativeLength = 0;
-    if (key.startsWith("!")) {
-      const negatives = key.match(/^\!+/g)?.[0];
-      if (negatives) {
-        negativeLength = negatives.length;
-      }
-    }
-    key = key.slice(negativeLength);
-    let contextString = null;
-    if (key.includes("#")) {
-      const splitKeys = key.split(/#/);
-      const controllerName = splitKeys[0];
-      key = splitKeys.slice(1).join("");
-      contextString = controllerName;
-    }
-    const keys = key.split(/\./g);
-    const firstKey = keys[0];
-    if (firstKey === "$form" || firstKey === "$context") {
-      contextString = firstKey;
-      keys.shift();
-    }
-    const context = this.resolveContext(el, contextString);
-    let value = dig(context, ...keys);
-    if (isRef(value)) {
-      value = value.value;
-    }
-    for (let i = 0; i < negativeLength; i++) {
-      value = !value;
-    }
+    if (!key) return null;
+    const { negatives, scopeString, keys } = this._parseReference(key);
+    const scope = this.resolveScope(el, scopeString);
+    let value = dig(scope, ...keys);
+    if (isRef(value)) value = value.value;
+    for (let i = 0; i < negatives; i++) value = !value;
     return value;
   }
   /**
@@ -2319,11 +2446,14 @@ var Application = class {
    */
   start(options = {}) {
     this.abortController = new AbortController();
-    this.rootElement = options.rootElement || document.documentElement || this.rootElement;
+    this.rootElement = options.rootElement || this.rootElement || document.documentElement;
     this.formEvents.forEach((evt) => {
-      this.rootElement.addEventListener(evt, this.eventUpdateContext, {
+      this.rootElement.addEventListener(evt, this.eventUpdateScope, {
         signal: this.abortController?.signal
       });
+    });
+    this.rootElement.addEventListener("reset", this.eventResetForm, {
+      signal: this.abortController.signal
     });
     if (!this.started) {
       this._observe();
@@ -2339,8 +2469,9 @@ var Application = class {
     if (!this.started) return this;
     this.started = false;
     this._reconcileQueued = false;
+    this._pendingRecords = [];
     this.observer?.disconnect();
-    for (const el of [...this._controllerInstanceMap.keys()]) {
+    for (const el of [...this._connectedElements.keys()]) {
       this._destroyElement(el);
     }
     for (const el of [...this._actionListenerMap.keys()]) {
@@ -2353,7 +2484,9 @@ var Application = class {
     this._controllerInstanceMap.clear();
     this._actionListenerMap.clear();
     this._targetConnectionMap.clear();
+    this._targetOwners.clear();
     this._bindingSignatures.clear();
+    this._bindingInfo.clear();
     return this;
   }
   /**
@@ -2384,7 +2517,7 @@ var Application = class {
     this._controllerConstructorMap.delete(strOrObj);
   }
   /**
-   * Finds a map of controllers based on the element and controllerName.
+   * Finds a controller instance based on the element and controllerName.
    * @param {Element} element
    * @param {string} controllerName
    * @return {null | undefined | Controller}
@@ -2409,34 +2542,140 @@ var Application = class {
     this.observer.observe(root, {
       childList: true,
       subtree: true,
-      attributes: true,
-      attributeOldValue: true
+      attributes: true
     });
   }
   /**
-   * @param {MutationRecord[]} _mutations
+   * @param {string} name
    */
-  handleMutations(_mutations) {
+  _isDownflowAttribute(name) {
+    return name.startsWith("flow-") || name === this.controllerAttribute || name === this.targetAttribute || name === this.scopeAttribute;
+  }
+  /**
+   * Batches mutation records and processes them on the next microtask.
+   * @param {MutationRecord[]} mutations
+   */
+  handleMutations(mutations) {
+    for (const record of mutations) this._pendingRecords.push(record);
     if (this._reconcileQueued) return;
     this._reconcileQueued = true;
     queueMicrotask(() => {
       this._reconcileQueued = false;
+      const records = this._pendingRecords;
+      this._pendingRecords = [];
       if (this.started) {
-        this.reconcile();
+        this._processMutations(records);
       }
     });
   }
+  /**
+   * Incremental reconcile: only touches the parts of the DOM the records point at,
+   * instead of walking all of `rootElement`.
+   * @param {MutationRecord[]} records
+   */
+  _processMutations(records) {
+    if (records.length === 0) return;
+    const root = this.rootElement;
+    const subtreeRoots = /* @__PURE__ */ new Set();
+    const elements = /* @__PURE__ */ new Set();
+    const removedRoots = /* @__PURE__ */ new Set();
+    for (const record of records) {
+      if (record.type === "childList") {
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          subtreeRoots.add(
+            /** @type {Element} */
+            node
+          );
+        }
+        for (const node of record.removedNodes) {
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          removedRoots.add(
+            /** @type {Element} */
+            node
+          );
+        }
+        continue;
+      }
+      if (record.type === "attributes") {
+        const el = (
+          /** @type {Element} */
+          record.target
+        );
+        const name = (
+          /** @type {string} */
+          record.attributeName
+        );
+        if (name === this.controllerAttribute || name === this.scopeAttribute) {
+          subtreeRoots.add(el);
+        } else {
+          elements.add(el);
+        }
+      }
+    }
+    this.flushChanges(() => {
+      this._applySeeds();
+      const visited = /* @__PURE__ */ new Set();
+      const visit = (el) => {
+        if (visited.has(el)) return;
+        visited.add(el);
+        this._reconcileElement(el);
+      };
+      for (const subtree of subtreeRoots) {
+        if (root.contains(subtree)) this.walkElements(subtree, visit);
+      }
+      for (const el of elements) {
+        if (root.contains(el)) visit(el);
+      }
+      for (const subtree of removedRoots) {
+        if (root.contains(subtree)) continue;
+        this.walkElements(subtree, (el) => {
+          if (!root.contains(el)) this._teardownElement(el);
+        });
+      }
+      for (const el of visited) {
+        this._reconcileTargetElement(el);
+      }
+    });
+  }
+  /**
+   * Reconciles controllers, actions and bindings for a single element.
+   * @param {Element} el
+   */
+  _reconcileElement(el) {
+    this._bindingInfo.delete(el);
+    this._syncFormFields(el);
+    this._reconcileControllers(el);
+    this._reconcileActions(el);
+    this._reconcileBindings(el);
+    if (el.hasAttribute(this.bindAttribute)) {
+      this._effectBind(el);
+    }
+  }
+  /**
+   * Disconnects controllers, removes actions and stops bindings for an element that left the DOM.
+   * Controller instances are kept so a quick re-append reuses them.
+   * @param {Element} el
+   */
+  _teardownElement(el) {
+    if (this._connectedElements.has(el)) this._disconnectElement(el);
+    this._disconnectTargetElement(el);
+    this._removeActionsForElement(el);
+    this._deleteCachedScopes(el);
+  }
+  /**
+   * Full reconcile: walks all of `root`. Used on start / register. Mutations go
+   * through the incremental `_processMutations` instead.
+   */
   reconcile(root = this.rootElement) {
     const seen = /* @__PURE__ */ new Set();
     this.flushChanges(() => {
+      this._applySeeds();
       this.walkElements(root, (el) => {
         seen.add(el);
-        this.updateBindingsForElement(el);
-        this._reconcileControllers(el);
-        this._reconcileActions(el);
-        this._reconcileBindings(el);
+        this._reconcileElement(el);
       });
-      for (const el of [...this._controllerInstanceMap.keys()]) {
+      for (const el of this._connectedElements) {
         if (!seen.has(el)) {
           this._disconnectElement(el);
         }
@@ -2451,12 +2690,11 @@ var Application = class {
           this._deleteCachedScopes(el);
         }
       }
-      for (const map of this._controllerInstanceMap.values()) {
-        for (const controller of map.values()) {
-          if (controller.isConnected) {
-            this._reconcileTargets(controller);
-          }
-        }
+      for (const el of [...this._targetOwners.keys()]) {
+        if (!seen.has(el)) this._disconnectTargetElement(el);
+      }
+      for (const el of seen) {
+        this._reconcileTargetElement(el);
       }
     });
   }
@@ -2465,6 +2703,7 @@ var Application = class {
    */
   _reconcileControllers(el) {
     const binding = this.getControllerBinding(el);
+    if (!binding && !this._controllerInstanceMap.has(el)) return;
     const desired = new Set(
       binding ? this.parseControllerNamesFromString(binding) : []
     );
@@ -2484,26 +2723,20 @@ var Application = class {
     }
   }
   /**
+   * Walks from `rootNode` up through its ancestors, stopping at `this.rootElement`.
+   * Return `true` from the callback to stop early.
    * @param {Element | ShadowRoot} rootNode
-   * @param {(node: Element, treeWalker: TreeWalker) => unknown} callback
+   * @param {(node: Element) => unknown} callback
    */
   walkParentElements(rootNode, callback) {
-    const treeWalker = document.createTreeWalker(
-      this.rootElement,
-      NodeFilter.SHOW_ELEMENT
+    let el = (
+      /** @type {Element | null} */
+      rootNode
     );
-    treeWalker.currentNode = rootNode;
-    let node = treeWalker.currentNode;
-    while (node) {
-      let el = (
-        /** @type {Element} */
-        node
-      );
-      const retVal = callback(el, treeWalker);
-      if (retVal === true) {
-        return;
-      }
-      node = treeWalker.parentNode();
+    while (el) {
+      if (callback(el) === true) return;
+      if (el === this.rootElement) return;
+      el = el.parentElement;
     }
   }
   /**
@@ -2537,12 +2770,15 @@ var Application = class {
     const ary = [];
     for (const name of names) {
       const inst = map.get(name);
-      if (!inst || !inst.isConnected) continue;
+      if (!inst || !inst.isConnected) {
+        continue;
+      }
       this._disconnectAllTargets(inst);
       inst.disconnectedCallback?.();
       inst.isConnected = false;
       ary.push({ controller: inst, name });
     }
+    this._syncConnectedElement(element);
     return { map, disconnectedControllers: ary };
   }
   /**
@@ -2562,6 +2798,28 @@ var Application = class {
     }
     if (map.size === 0) {
       this._controllerInstanceMap.delete(element);
+    }
+  }
+  /**
+   * Keep the element-level index in sync with controller-level state.
+   * An element is "connected" if at least one of its controllers is connected.
+   * @param {Element} el
+   */
+  _syncConnectedElement(el) {
+    const map = this._controllerInstanceMap.get(el);
+    let anyConnected = false;
+    if (map) {
+      for (const inst of map.values()) {
+        if (inst.isConnected) {
+          anyConnected = true;
+          break;
+        }
+      }
+    }
+    if (anyConnected) {
+      this._connectedElements.add(el);
+    } else {
+      this._connectedElements.delete(el);
     }
   }
   /**
@@ -2596,20 +2854,37 @@ var Application = class {
           /** @type {HTMLElement} */
           el
         ),
-        application: this,
+        application: (
+          /** @type {Application} */
+          this
+        ),
         controllerName
       });
       inst.initialize();
       map.set(controllerName, inst);
+      for (const _script of el.querySelectorAll(SEEDS)) {
+        const script = (
+          /** @type {HTMLScriptElement} */
+          _script
+        );
+        const owner = script?.parentElement?.closest(
+          `[${this.controllerAttribute}~="${CSS.escape(controllerName)}"]`
+        );
+        if (owner === el && script.getAttribute("flow-state") === `*${controllerName}`) {
+          this._applySeed(script, inst.state);
+        }
+      }
     }
     if (!inst.isConnected) {
       inst.isConnected = true;
       inst.connectedCallback?.();
     }
+    this._syncConnectedElement(el);
   }
   /** @param {Element} el */
   _reconcileActions(el) {
     const attr = this.getActionBinding(el);
+    if (!attr && !this._actionListenerMap.has(el)) return;
     const desired = /* @__PURE__ */ new Set();
     if (attr) {
       for (const parsed of this._parseActionsFromString(attr)) {
@@ -2649,29 +2924,18 @@ var Application = class {
    */
   targetsForController(controller, targetName) {
     const { element, controllerName } = controller;
-    const targets = [];
-    this.walkElements(element, (node) => {
-      if (element === node) {
-        return;
+    const targetSelector = `
+      [${CSS.escape(this.targetAttribute)}~="${CSS.escape(controllerName)}.${CSS.escape(targetName)}"],
+      [${CSS.escape(this.targetAttribute)}~="*${CSS.escape(controllerName)}.${CSS.escape(targetName)}"]
+  `;
+    const controllerSelector = `
+      [${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"]
+    `;
+    return Array.from(element.querySelectorAll(targetSelector)).filter(
+      (target) => {
+        return target.parentElement?.closest(controllerSelector) === element;
       }
-      const parsedBindings = this.parseTargetBinding(node);
-      if (parsedBindings.length <= 0) {
-        return;
-      }
-      parsedBindings.forEach((binding) => {
-        if (binding.controllerName !== controllerName) {
-          return;
-        }
-        if (binding.target !== targetName) {
-          return;
-        }
-        if (this.getClosestParentController(node, controllerName) !== controller) {
-          return;
-        }
-        targets.push(node);
-      });
-    });
-    return targets;
+    );
   }
   /**
    * @param {string} str
@@ -2691,6 +2955,17 @@ var Application = class {
    * @return {Array<import("../internal/action-parser.js").ParsedAction>}
    */
   _parseActionsFromString(str) {
+    return cached(
+      this._actionCache,
+      str,
+      () => this._parseActionsFromStringUncached(str)
+    );
+  }
+  /**
+   * @param {string} str
+   * @return {Array<import("../internal/action-parser.js").ParsedAction>}
+   */
+  _parseActionsFromStringUncached(str) {
     const parsedActions = [];
     str.trim().split(/\s+/).forEach((str2) => {
       str2 = str2.trim();
@@ -2737,52 +3012,60 @@ var Application = class {
     const fn = function(evt) {
       let shouldCallFunction = true;
       let controller = null;
-      if (controllerName) {
+      if (controllerName === "$app") {
+        controller = self2.state;
+      } else if (controllerName === "$form") {
+        controller = self2.getAssociatedForm(element);
+      } else if (controllerName === "$formState") {
+        const form = self2.getAssociatedForm(element);
+        if (form) {
+          controller = self2._fieldsForForm(form);
+        } else {
+          console.error(element);
+          console.error("No form associated with this element.");
+        }
+      } else if (controllerName?.startsWith("$")) {
+      } else if (controllerName) {
         controller = self2.getClosestController(element, controllerName);
       } else {
-        controller = self2.resolveContext(element);
+        const scopeStr = self2.getClosestScopeString(element);
+        if (scopeStr?.startsWith("*")) {
+          const instance = self2.getClosestController(
+            element,
+            scopeStr.slice(1)
+          );
+          const name = controllerFunction?.split(".")[0];
+          controller = instance && name && name in instance ? instance : instance?.state;
+        } else {
+          controller = self2.resolveScope(element);
+        }
       }
       if (eventModifier && evt instanceof KeyboardEvent) {
-        shouldCallFunction = false;
-        for (const [key, value] of Object.entries(keymapSchema)) {
-          const keyRegex = new RegExp(key);
-          if (eventModifier.match(keyRegex)) {
-            if (evt.key.match(value)) {
-              if (additionalEventModifiers.length > 0) {
-                shouldCallFunction = additionalEventModifiers.every(
-                  (modifier) => {
-                    const evtKey = (
-                      /** @type {keyof typeof evt} */
-                      modifierSchema[
-                        /** @type {keyof typeof modifierSchema} */
-                        modifier
-                      ]
-                    );
-                    return evt[evtKey] === true;
-                  }
-                );
-                if (shouldCallFunction) {
-                  break;
-                }
-              } else {
-                shouldCallFunction = true;
-                break;
-              }
-            }
-          }
-        }
+        const expected = keymapSchema[eventModifier] ?? eventModifier;
+        const keyMatches = evt.key === expected || evt.key.toLowerCase() === expected;
+        shouldCallFunction = keyMatches && additionalEventModifiers.every((modifier) => {
+          const name = (
+            /** @type {keyof typeof modifierSchema} */
+            modifier
+          );
+          const prop = (
+            /** @type {"ctrlKey" | "altKey" | "metaKey" | "shiftKey"} */
+            modifierSchema[name]
+          );
+          return evt[prop];
+        });
       }
       if (shouldCallFunction && controllerFunction) {
         if (controller) {
           let keys = controllerFunction.split(".");
-          let context = controller;
+          let scope = controller;
           let fnString = controllerFunction;
           if (keys.length > 1) {
             fnString = keys.pop();
-            context = dig(controller, ...keys);
+            scope = dig(controller, ...keys);
           }
-          if (typeof context === "object" && typeof context[fnString] === "function") {
-            context[fnString].call(controller, evt);
+          if (typeof scope === "object" && typeof scope[fnString] === "function") {
+            scope[fnString].call(controller, evt);
           }
         }
       }
@@ -2791,10 +3074,14 @@ var Application = class {
     if (globalTarget) {
       target = globalThis[globalTarget];
       if (!target) {
-        throw Error(`${target} does not exist on "globalThis"`);
+        console.log(element);
+        console.error(`"${globalTarget}" does not exist on "globalThis"`);
+        return;
       }
       if (typeof target.addEventListener !== "function") {
-        throw Error(`${target} does not have an "addEventListener" function`);
+        console.log(element);
+        console.error(`${target} does not have an "addEventListener" function`);
+        return;
       }
     }
     const options = {};
@@ -2824,37 +3111,145 @@ var Application = class {
     }
     listeners.set(parsedAction.source, { target, eventName, fn, options });
   }
-  /** @param {Controller} controller */
+  /**
+   * Re-checks every target of a controller by querying its subtree.
+   * The reconcile paths use the cheaper per-element `_reconcileTargetElement`.
+   * @param {Controller} controller
+   */
   _reconcileTargets(controller) {
     const Ctor = (
       /** @type {typeof Controller} */
       controller.constructor
     );
+    Ctor.targets.forEach((targetName) => {
+      const desired = new Set(
+        this.targetsForController(controller, targetName)
+      );
+      for (const el of desired) {
+        this._connectTarget(controller, targetName, el);
+      }
+      const connected = this._targetConnectionMap.get(controller)?.get(targetName);
+      for (const el of [...connected ?? []]) {
+        if (desired.has(el)) continue;
+        this._disconnectTarget(controller, targetName, el);
+      }
+    });
+  }
+  /**
+   * Works out which controllers `el` should currently be a target of, and
+   * connects / disconnects the difference.
+   * A target belongs to the closest ancestor with a matching controller, as
+   * long as that controller is connected and declares the target name.
+   * @param {Element} el
+   */
+  _reconcileTargetElement(el) {
+    const owners = this._targetOwners.get(el);
+    const binding = this.parseTargetBinding(el);
+    if (!binding && !owners) return;
+    const desired = /* @__PURE__ */ new Map();
+    for (const obj of binding) {
+      const { controllerName, target: targetName } = obj;
+      if (!controllerName || !targetName) {
+        continue;
+      }
+      const ownerEl = el.parentElement?.closest(
+        `[${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"]`
+      );
+      if (!ownerEl) continue;
+      const controller = this.getController(ownerEl, controllerName);
+      if (!controller?.isConnected) continue;
+      const Ctor = (
+        /** @type {typeof Controller} */
+        controller.constructor
+      );
+      if (!Ctor.targets.includes(targetName)) continue;
+      let names = desired.get(controller);
+      if (!names) desired.set(controller, names = /* @__PURE__ */ new Set());
+      names.add(targetName);
+    }
+    if (owners) {
+      for (const controller of [...owners]) {
+        const byName = this._targetConnectionMap.get(controller);
+        if (!byName) continue;
+        for (const [targetName, set] of byName) {
+          if (!set.has(el)) continue;
+          if (desired.get(controller)?.has(targetName)) continue;
+          this._disconnectTarget(controller, targetName, el);
+        }
+      }
+    }
+    for (const [controller, names] of desired) {
+      for (const targetName of names) {
+        this._connectTarget(controller, targetName, el);
+      }
+    }
+  }
+  /**
+   * Disconnects `el` from every controller it is currently a target of.
+   * @param {Element} el
+   */
+  _disconnectTargetElement(el) {
+    const owners = this._targetOwners.get(el);
+    if (!owners) return;
+    for (const controller of [...owners]) {
+      const byName = this._targetConnectionMap.get(controller);
+      if (!byName) continue;
+      for (const [targetName, set] of byName) {
+        if (set.has(el)) this._disconnectTarget(controller, targetName, el);
+      }
+    }
+    this._targetOwners.delete(el);
+  }
+  /**
+   * Idempotent. Records the connection both ways and fires `[name]TargetConnected`.
+   * @param {Controller} controller
+   * @param {string} targetName
+   * @param {Element} el
+   */
+  _connectTarget(controller, targetName, el) {
     let byName = this._targetConnectionMap.get(controller);
     if (!byName) {
       byName = /* @__PURE__ */ new Map();
       this._targetConnectionMap.set(controller, byName);
     }
-    Ctor.targets.forEach((targetName) => {
-      let connected = byName.get(targetName);
-      if (!connected) {
-        connected = /* @__PURE__ */ new Set();
-        byName.set(targetName, connected);
+    let set = byName.get(targetName);
+    if (!set) {
+      set = /* @__PURE__ */ new Set();
+      byName.set(targetName, set);
+    }
+    if (set.has(el)) return;
+    set.add(el);
+    let owners = this._targetOwners.get(el);
+    if (!owners) {
+      owners = /* @__PURE__ */ new Set();
+      this._targetOwners.set(el, owners);
+    }
+    owners.add(controller);
+    this._fireTargetConnected(controller, targetName, el);
+  }
+  /**
+   * Idempotent. Removes the connection both ways and fires `[name]TargetDisconnected`.
+   * @param {Controller} controller
+   * @param {string} targetName
+   * @param {Element} el
+   */
+  _disconnectTarget(controller, targetName, el) {
+    const byName = this._targetConnectionMap.get(controller);
+    const set = byName?.get(targetName);
+    if (!byName || !set?.delete(el)) return;
+    let stillOwned = false;
+    for (const other of byName.values()) {
+      if (other.has(el)) {
+        stillOwned = true;
+        break;
       }
-      const desired = new Set(
-        this.targetsForController(controller, targetName)
-      );
-      for (const el of desired) {
-        if (connected.has(el)) continue;
-        connected.add(el);
-        this._fireTargetConnected(controller, targetName, el);
-      }
-      for (const el of connected) {
-        if (desired.has(el)) continue;
-        connected.delete(el);
-        this._fireTargetDisconnected(controller, targetName, el);
-      }
-    });
+    }
+    if (!stillOwned) {
+      const owners = this._targetOwners.get(el);
+      owners?.delete(controller);
+      if (owners?.size === 0) this._targetOwners.delete(el);
+    }
+    this._fireTargetDisconnected(controller, targetName, el);
   }
   /**
    * @param {Controller} controller
@@ -2887,10 +3282,9 @@ var Application = class {
     const byName = this._targetConnectionMap.get(controller);
     if (!byName) return;
     for (const [targetName, set] of byName) {
-      for (const target of set) {
-        this._fireTargetDisconnected(controller, targetName, target);
+      for (const target of [...set]) {
+        this._disconnectTarget(controller, targetName, target);
       }
-      set.clear();
     }
   }
   /**
@@ -2902,160 +3296,203 @@ var Application = class {
     });
   }
   /**
+   * One effect per plugin, so a change only re-runs the bindings that read it.
    * @param {Element} el
+   * @param {EffectPlugin[]} [effects] - Defaults to every registered effect.
    */
-  _runEffects(el) {
-    this._runEffect(() => {
-      this._effects.forEach((effect2) => {
-        effect2.run(el);
-      });
-    });
+  _runEffects(el, effects = this._effects) {
+    for (const plugin of effects) {
+      this._runEffect(() => plugin.run(el));
+    }
   }
   /**
    * @param {Element} el
    */
   _effectText(el) {
-    let text = this.parseTextBinding(el);
+    const binding = this.getTextBinding(el)?.trim();
+    if (!binding) return;
+    if (!this._seededText.has(el)) {
+      if (this.resolveFiltered(el, binding) === void 0) {
+        this._seedFromText(el, binding);
+        if (this.resolveFiltered(el, binding) === void 0) {
+          return;
+        }
+      }
+      this._seededText.add(el);
+    }
+    const text = this.parseTextBinding(el);
     if (text == null) {
       return;
     }
-    if (el.textContent !== text) {
-      el.textContent = text;
-    }
+    if (el.textContent !== text) el.textContent = text;
   }
   /**
    * @param {Element} el
    */
   _effectAttributes(el) {
-    const attributeText = this.getAttributeBinding(el);
-    if (!attributeText) return;
-    const [attr, key] = attributeText.split(":");
-    const value = this.resolveValue(el, key);
-    if (value == null) {
-      el.removeAttribute(attr);
+    const pairs = this._parsePairs(this.getAttributeBinding(el));
+    if (!pairs) {
       return;
     }
-    el.setAttribute(attr, String(value));
+    for (const [attr, key] of pairs) {
+      const value = this.resolveFiltered(el, key);
+      if (value === void 0) {
+        continue;
+      }
+      if (value === null || typeof value === "boolean") {
+        el.toggleAttribute(attr, Boolean(value));
+      } else {
+        el.setAttribute(attr, String(value));
+      }
+    }
   }
   /**
    * @param {Element} el
-   * @param {string | null | undefined} [contextStr]
+   * @param {string | null | undefined} [scopeStr]
    */
-  resolveContext(el, contextStr) {
-    let context = (
-      /** @type {Controller["context"] | Application["context"]} */
-      this.context
-    );
-    const keywords = ["$form", "$context"];
-    if (!contextStr) {
-      contextStr = this.getClosestContextString(el);
+  resolveScope(el, scopeStr) {
+    const info = this._bindingInfo.get(el);
+    if (!scopeStr) {
+      scopeStr = info ? info.scope : this.getClosestScopeString(el);
     }
-    if (contextStr && !keywords.includes(contextStr)) {
-      let controllerName = contextStr;
-      if (!controllerName) {
-        return null;
-      }
-      const controller = this.getClosestController(el, controllerName);
-      if (!controller) {
-        return null;
-      }
-      context = controller.context;
+    if (!scopeStr || scopeStr === "$app") {
+      return (
+        /** @type {Application["state"]} */
+        this.state
+      );
     }
-    if (contextStr === "$form") {
-      const formAttr = el.getAttribute("form");
-      const rootNode = (
-        /** @type {Element} */
-        el.getRootNode() || document
-      );
-      const form = (
-        /** @type {HTMLFormElement | null} */
-        formAttr ? rootNode.querySelector(`form#${formAttr}`) : el.closest("form")
-      );
+    if (scopeStr !== "$form" && scopeStr.startsWith("*")) {
+      scopeStr = scopeStr.slice(1);
+      const controller = info?.controllers.has(scopeStr) ? info.controllers.get(scopeStr) : this.getClosestController(el, scopeStr);
+      return controller ? controller.state : null;
+    }
+    if (scopeStr !== "$form" && scopeStr !== "$formFields") {
+      console.warn(`downflow: unknown scope "${scopeStr}"`, el);
+      return null;
+    }
+    const form = this.getAssociatedForm(el);
+    if (scopeStr === "$form") {
+      return form;
+    }
+    if (scopeStr === "$formFields") {
       if (form) {
-        return this._stateForForm(form);
+        return this._fieldsForForm(form);
       }
-    } else {
-      return context;
     }
   }
   /**
    * @param {Element} el
    */
   _effectProperties(el) {
-    const propertyText = this.getPropertyBinding(el);
-    if (!propertyText) {
+    const pairs = this._parsePairs(this.getPropertyBinding(el));
+    if (!pairs) {
       return;
     }
-    const [prop, key] = propertyText.split(":");
-    const value = this.resolveValue(el, key);
-    el[prop] = value;
+    for (const [prop, key] of pairs) {
+      const value = this.resolveFiltered(el, key);
+      if (value === void 0) continue;
+      el[prop] = value;
+    }
+  }
+  /**
+   * @param {Element} el
+   */
+  getAssociatedForm(el) {
+    if (!el) {
+      return null;
+    }
+    const formAttr = el.getAttribute?.("form");
+    const rootNode = (
+      /** @type {Element} */
+      el.getRootNode() || document
+    );
+    const form = (
+      /** @type {HTMLFormElement | null} */
+      formAttr ? rootNode.querySelector(`form#${formAttr}`) : el.closest("form")
+    );
+    return form;
   }
   /**
    * @param {Element} el
    */
   parseBindings(el) {
-    const bindings = [];
-    const str = el.getAttribute("flow-bind");
-    if (str) {
-      const [property, contextString] = str.split(":");
-      bindings.push({ property, contextString });
+    const str = el.getAttribute(this.bindAttribute)?.trim();
+    if (!str) return [];
+    const { negatives, scopeString, keys } = this._parseReference(str);
+    if (negatives || str.includes("|") || scopeString === "$form" || keys.length === 0) {
+      console.error(`"${str}" is not a supported binding`);
+      return [];
     }
-    [...el.attributes].forEach((attr) => {
-      if (attr.name.startsWith("flow-bind:")) {
-        const [_, property] = attr.name.split(":");
-        const contextString = attr.value;
-        bindings.push({ property, contextString });
-      }
-    });
-    return bindings;
+    return [{ scopeString, property: keys.join(".") }];
   }
   /**
+   * Describes everything an element's bindings depend on (its binding
+   * attributes, closest scope, and the identity of every controller they
+   * read from) as a string, so we can cheaply tell when they need rebuilding.
    * @param {Element} el
+   * @returns {null | { signature: string, info: BindingInfo }}
    */
   _generateSignature(el) {
+    if (!el.hasAttributes()) return null;
     let signature = "";
-    for (const attr of el.attributes) {
+    const referenced = /* @__PURE__ */ new Set();
+    const matched = /* @__PURE__ */ new Set();
+    for (const name of el.getAttributeNames()) {
       for (const effect2 of this._effects) {
-        if (effect2.match(attr.name)) {
-          if (signature.length > 0) {
-            signature += ">> ";
+        if (effect2.match(name)) {
+          if (signature.length > 0) signature += ">> ";
+          signature += name + ">> " + el.getAttribute(name);
+          matched.add(effect2);
+          for (const key of effect2.references?.(el) ?? []) {
+            const { scopeString } = this._parseReference(key);
+            if (scopeString) referenced.add(scopeString);
           }
-          signature += attr.name + ">> " + attr.value;
           break;
         }
       }
     }
-    if (signature.length === 0) {
-      return null;
-    }
-    const context = this.getClosestContextString(el) ?? "";
-    let controllerId = "";
-    if (context && context !== "$form" && context !== "$context") {
-      const controller = this.getClosestController(el, context);
-      if (controller) {
-        controllerId = this._idForController(controller).toString();
-        if (controllerId) {
-          signature = signature + `>> controller >> ${controllerId}`;
-        }
+    if (signature.length === 0) return null;
+    const scope = this.getClosestScopeString(el);
+    signature += `>> scope:${scope ?? ""}`;
+    if (scope) referenced.add(scope);
+    const controllers = /* @__PURE__ */ new Map();
+    for (let name of referenced) {
+      if (name === "$form" || name === "$app") continue;
+      if (name.startsWith("*")) {
+        name = name.slice(1);
       }
+      const controller = this.getClosestController(el, name);
+      controllers.set(name, controller);
+      signature += `>> controller:${name} >> ${controller ? this._idForController(controller) : "none"}`;
     }
-    return signature;
+    return {
+      signature,
+      info: {
+        scope,
+        controllers,
+        // Keep registration order so effects run in the same order as before.
+        effects: this._effects.filter((effect2) => matched.has(effect2))
+      }
+    };
   }
   /** @param {Element} el */
   _reconcileBindings(el) {
-    const signature = this._generateSignature(el);
-    if (!signature) {
-      this._deleteCachedScopes(el);
+    const result = this._generateSignature(el);
+    if (!result) {
+      if (this._bindingSignatures.has(el)) this._deleteCachedScopes(el);
       return;
     }
+    const { signature, info } = result;
     if (this._bindingSignatures.get(el) === signature) {
+      this._bindingInfo.set(el, info);
       return;
     }
     this._deleteCachedScopes(el);
+    this._bindingInfo.set(el, info);
     const scope = effectScope();
     this.flushChanges(() => {
       scope.run(() => {
-        this._runEffects(el);
+        this._runEffects(el, info.effects);
       });
     });
     this._bindingScopes.set(el, scope);
@@ -3072,6 +3509,7 @@ var Application = class {
       this._bindingScopes.delete(el);
     }
     this._bindingSignatures.delete(el);
+    this._bindingInfo.delete(el);
   }
   /**
    * @param {Controller} controller
@@ -3085,7 +3523,232 @@ var Application = class {
     }
     return id;
   }
+  /**
+   * "disabled:busy aria-label:label" -> [["disabled", "busy"], ["aria-label", "label"]]
+   * @param {string | null | undefined} text
+   */
+  _parsePairs(text) {
+    if (!text) {
+      return null;
+    }
+    return (this.trimFilterWhitespace(text).split(/\s+/) ?? []).filter((pair) => pair.includes(":")).map((pair) => {
+      const i = pair.indexOf(":");
+      return [pair.slice(0, i), pair.slice(i + 1)];
+    });
+  }
+  /**
+   * @param {string} text
+   */
+  trimFilterWhitespace(text) {
+    return text?.replace(/\s*\|\s*/g, "|").trim();
+  }
+  /**
+   * @param {Element} el
+   * @param {string} binding - e.g. "name|trim|upcase"
+   */
+  resolveFiltered(el, binding) {
+    const [key, ...filters] = binding.split("|").map((s) => s.trim());
+    let value = this.resolveValue(el, key);
+    for (const filter of filters) {
+      const filterFunction = this.filters[filter];
+      if (typeof filterFunction === "function") {
+        value = filterFunction(value);
+      }
+    }
+    return value;
+  }
+  /** @param {Element} el */
+  _bindingTarget(el) {
+    const [binding] = this.parseBindings(el);
+    if (!binding) return null;
+    const keys = binding.property.split(".");
+    const key = (
+      /** @type {string} */
+      keys.pop()
+    );
+    const obj = (
+      /** @type {any} */
+      dig_p(this.resolveScope(el, binding.scopeString), ...keys)
+    );
+    return obj ? { obj, key } : null;
+  }
+  /** @param {Element} el */
+  _effectBind(el) {
+    const form = (
+      /** @type {HTMLInputElement} */
+      el.form
+    );
+    if (form && this._resettingForms.has(form)) {
+      return;
+    }
+    const target = this._bindingTarget(el);
+    if (!target) return;
+    const value = target.obj[target.key];
+    if (value === void 0) {
+      this._writeState(el);
+    } else {
+      this._writeControl(el, value);
+    }
+  }
+  /** @param {Element} el */
+  _writeState(el) {
+    const target = this._bindingTarget(el);
+    if (!target) return;
+    const { obj, key } = target;
+    const input = (
+      /** @type {HTMLInputElement} */
+      el
+    );
+    if (input.type === "radio") {
+      if (input.checked) {
+        obj[key] = input.value;
+      }
+    } else if (input.type === "checkbox" && Array.isArray(obj[key])) {
+      const others = obj[key].filter((v) => v !== input.value);
+      obj[key] = input.checked ? [...others, input.value] : others;
+    } else {
+      obj[key] = this._readFormControl(el);
+    }
+  }
+  /**
+   * @param {Element} el
+   * @param {unknown} value
+   */
+  _writeControl(el, value) {
+    const input = (
+      /** @type {HTMLInputElement} */
+      el
+    );
+    if (input.type === "radio") {
+      input.checked = input.value === String(value);
+    } else if (input.type === "checkbox") {
+      input.checked = Array.isArray(value) ? value.includes(input.value) : Boolean(value);
+    } else if (el instanceof HTMLSelectElement && el.multiple) {
+      for (const option of el.options) {
+        option.selected = Array.isArray(value) && value.includes(option.value);
+      }
+    } else if (input.type !== "file") {
+      const next = value == null ? "" : String(value);
+      if (input.value !== next) input.value = next;
+    }
+    this._syncFormFields(el);
+  }
+  /** @param {Element} el */
+  _syncFormFields(el) {
+    const { name, form } = (
+      /** @type {HTMLInputElement} */
+      el
+    );
+    if (name && form)
+      this._fieldsForForm(form)[name] = this._readFormControl(el);
+  }
+  /**
+   * @param {HTMLScriptElement} script
+   * @param {Object} state
+   */
+  _applySeed(script, state) {
+    const done = this._seededScripts.get(script) ?? /* @__PURE__ */ new WeakSet();
+    if (done.has(state) || !script.textContent?.trim()) {
+      return;
+    }
+    this._seededScripts.set(script, done.add(state));
+    try {
+      const data = JSON.parse(script.textContent);
+      if (!isObject2(data)) {
+        throw new Error("Expected a JSON object");
+      }
+      merge(state, data);
+    } catch (error) {
+      console.error("downflow: invalid flow-state", script, error);
+    }
+  }
+  _applySeeds() {
+    for (const _script of this.rootElement.querySelectorAll(SEEDS)) {
+      const script = (
+        /** @type {HTMLScriptElement} */
+        _script
+      );
+      const to = script.getAttribute("flow-state");
+      if (to === "$app") {
+        this._applySeed(script, this.state);
+      } else if (to?.startsWith("*")) {
+        const controller = this.getClosestController(script, to.slice(1));
+        if (controller) {
+          this._applySeed(script, controller.state);
+        }
+      } else {
+        console.warn(`downflow: unknown flow-state "${to}"`, script);
+      }
+    }
+  }
+  /**
+   * @param {Element} el
+   * @param {string} binding
+   */
+  _seedFromText(el, binding) {
+    if (binding.startsWith("!") || binding.includes("|")) return;
+    const text = el.textContent?.trim();
+    if (!text || el.children.length > 0) return;
+    const { scopeString, keys } = this._parseReference(binding);
+    if ((scopeString || this.getClosestScopeString(el)) === "$formFields")
+      return;
+    if (keys.some((key) => UNSAFE_KEYS.includes(key))) return;
+    const root = this.resolveScope(el, scopeString);
+    if (!root) return;
+    const path = [...keys];
+    const last = path.pop();
+    const obj = dig_p(root, ...path);
+    if (obj && typeof obj === "object" && obj[last] === void 0) {
+      obj[last] = text;
+    }
+  }
 };
+function hasElement(nodes) {
+  for (const node of nodes) {
+    if (node.nodeType === Node.ELEMENT_NODE) return true;
+  }
+  return false;
+}
+var _wm;
+var ClearableWeakMap = class {
+  /**
+   * @param {Array<[K, V]>} [entries]
+   */
+  constructor(entries) {
+    __privateAdd(this, _wm);
+    __privateSet(this, _wm, new WeakMap(entries));
+  }
+  clear() {
+    __privateSet(this, _wm, /* @__PURE__ */ new WeakMap());
+  }
+  /**
+   * @param {K} key
+   */
+  delete(key) {
+    return __privateGet(this, _wm).delete(key);
+  }
+  /**
+   * @param {K} key
+   */
+  get(key) {
+    return __privateGet(this, _wm).get(key);
+  }
+  /**
+   * @param {K} key
+   */
+  has(key) {
+    return __privateGet(this, _wm).has(key);
+  }
+  /**
+   * @param {K} key
+   * @param {V} value
+   */
+  set(key, value) {
+    __privateGet(this, _wm).set(key, value);
+    return this;
+  }
+};
+_wm = new WeakMap();
 
 export {
   Controller,
@@ -3107,4 +3770,4 @@ export {
   * @license MIT
   **)
 */
-//# sourceMappingURL=chunk-IKX6TAZV.js.map
+//# sourceMappingURL=chunk-YIG2GLQL.js.map
