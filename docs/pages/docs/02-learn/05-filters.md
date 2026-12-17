@@ -29,9 +29,9 @@ A filter transforms a value on its way to the page. Register one on `application
 
 Type into the input and the paragraph shows `Hello <name>`, or `Hello stranger` when it's empty.
 
-## Filters are for flow-text
+## Where Filters won't work.
 
-`flow-attr` and `flow-prop` don't run filters. If you need a computed attribute or property, put a getter on your state instead. It will still be reactive just like any other property, as long as it is reading from another reactive property in the state.
+`flow-bind` doesn't run filters. If you need a computed attribute or property, put a getter on your state instead. It will still be reactive just like any other property, as long as it is reading from another reactive property in the state.
 
 ```js
 application.state = {

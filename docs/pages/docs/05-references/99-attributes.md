@@ -16,7 +16,7 @@ Sets an element's `textContent`.
 ```html
 <script type="module">
     import { Application } from "downflow"
-    const application = Appliation.start()
+    const application = Application.start()
     application.state = {
         name: "Moto"
     }
@@ -94,7 +94,7 @@ By default, `flow-text`, `flow-attr`, and `flow-prop` read from `application.sta
 Sometimes you want one binding to ignore the `flow-scope` around it. Prefix the key instead of changing the attribute:
 
 ```html
-<span flow-scope="foo" flow-text="$app.bar"></span>
+<span flow-scope="*foo" flow-text="$app.bar"></span>
 <!-- reads application.state.bar for `flow-text`, not foo's -->
 
 <span flow-text="*counter.count"></span>

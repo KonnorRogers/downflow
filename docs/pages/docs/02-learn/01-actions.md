@@ -40,7 +40,7 @@ If you need to opt out of the scope, you can do so by doing:
 
 ```html
 flow-action="click->$app#doThing"
-flow-action="submit->$form#doThing"
+flow-action="submit->$form#reset"
 flow-action="submit->foo#doThing"
 ```
 

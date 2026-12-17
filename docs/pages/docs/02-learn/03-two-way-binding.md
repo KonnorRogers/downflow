@@ -57,8 +57,8 @@ Add `:$app`, `:$formFields`, or `:*<controller_name>` after the key to send a bi
   <!-- still goes to settings' state -->
   <input flow-bind="theme">
   <!-- opts out, writes to application.state.theme instead -->
-  <input flow-bind="theme:$app">
+  <input flow-bind="$app.theme">
   <!-- targets a different controller entirely -->
-  <input flow-bind="theme:*other-controller">
+  <input flow-bind="*other-controller.theme">
 </div>
 ```
