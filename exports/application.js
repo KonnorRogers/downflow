@@ -12,7 +12,7 @@ const UNSAFE_KEYS = ["__proto__", "constructor", "prototype"];
 /**
  * @param {any} v
  */
-function isObject (v) {
+function isObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
 
@@ -22,11 +22,17 @@ function isObject (v) {
  */
 function merge(target, source) {
   for (const [key, value] of Object.entries(source)) {
-    if (UNSAFE_KEYS.includes(key)) { continue; } // prevents prototype pollution
+    if (UNSAFE_KEYS.includes(key)) {
+      continue;
+    } // prevents prototype pollution
 
     const own = Object.getOwnPropertyDescriptor(target, key);
-    if (own?.get && !own.set) { continue; }
-    if (typeof own?.value === "function") { continue; }
+    if (own?.get && !own.set) {
+      continue;
+    }
+    if (typeof own?.value === "function") {
+      continue;
+    }
 
     // @ts-expect-error
     if (isObject(value) && isObject(target[key])) {
@@ -38,8 +44,6 @@ function merge(target, source) {
     }
   }
 }
-
-
 
 /**
  * @typedef {Object} EffectPlugin
@@ -441,8 +445,8 @@ export class Application {
     this._formState = new WeakMap();
 
     /** Forms between their "reset" event and our sync for 2 way binding
-      * @type {WeakSet<HTMLFormElement>}
-      */
+     * @type {WeakSet<HTMLFormElement>}
+     */
     this._resettingForms = new WeakSet();
 
     /**
@@ -631,10 +635,12 @@ export class Application {
     }
 
     // TypeScript doesnt recognize infinity.
-    const parsedBinding = binding.map((str) => {
-      // Strip leading "*" for controllers
-      return str.split(/\s+/).map((s) => s.replace(/^\*/, ""))
-    }).flat(9999);
+    const parsedBinding = binding
+      .map((str) => {
+        // Strip leading "*" for controllers
+        return str.split(/\s+/).map((s) => s.replace(/^\*/, ""));
+      })
+      .flat(9999);
 
     if (parsedBinding.length <= 0) {
       return [];
@@ -1336,11 +1342,14 @@ export class Application {
       map.set(controllerName, inst);
 
       for (const _script of el.querySelectorAll(SEEDS)) {
-        const script = /** @type {HTMLScriptElement} */ (_script)
+        const script = /** @type {HTMLScriptElement} */ (_script);
         const owner = script?.parentElement?.closest(
           `[${this.controllerAttribute}~="${CSS.escape(controllerName)}"]`,
         );
-        if (owner === el && script.getAttribute("flow-state") === `*${controllerName}`) {
+        if (
+          owner === el &&
+          script.getAttribute("flow-state") === `*${controllerName}`
+        ) {
           this._applySeed(script, inst.state);
         }
       }
@@ -1411,12 +1420,12 @@ export class Application {
 
     const controllerSelector = `
       [${CSS.escape(this.controllerAttribute)}~="${CSS.escape(controllerName)}"]
-    `
+    `;
 
     return Array.from(element.querySelectorAll(targetSelector)).filter(
       (target) => {
-        return target.parentElement?.closest(controllerSelector) === element
-      }
+        return target.parentElement?.closest(controllerSelector) === element;
+      },
     );
   }
 
@@ -1536,10 +1545,14 @@ export class Application {
       } else {
         const scopeStr = self.getClosestScopeString(element);
         if (scopeStr?.startsWith("*")) {
-          const instance = self.getClosestController(element, scopeStr.slice(1));
+          const instance = self.getClosestController(
+            element,
+            scopeStr.slice(1),
+          );
           const name = controllerFunction?.split(".")[0];
           // instance first, then its state
-          controller = (instance && name && name in instance) ? instance : instance?.state;
+          controller =
+            instance && name && name in instance ? instance : instance?.state;
         } else {
           controller = self.resolveScope(element);
         }
@@ -1931,7 +1944,7 @@ export class Application {
     const form = this.getAssociatedForm(el);
 
     if (scopeStr === "$form") {
-      return form
+      return form;
     }
 
     if (scopeStr === "$formFields") {
@@ -2188,7 +2201,9 @@ export class Application {
   _effectBind(el) {
     const form = /** @type {HTMLInputElement} */ (el).form;
 
-    if (form && this._resettingForms.has(form)) { return };
+    if (form && this._resettingForms.has(form)) {
+      return;
+    }
 
     const target = this._bindingTarget(el);
 
@@ -2254,19 +2269,23 @@ export class Application {
       this._fieldsForForm(form)[name] = this._readFormControl(el);
   }
 
-/**
- * @param {HTMLScriptElement} script
- * @param {Object} state
- */
+  /**
+   * @param {HTMLScriptElement} script
+   * @param {Object} state
+   */
   _applySeed(script, state) {
     const done = this._seededScripts.get(script) ?? new WeakSet();
-    if (done.has(state) || !script.textContent?.trim()) { return; }
+    if (done.has(state) || !script.textContent?.trim()) {
+      return;
+    }
 
     this._seededScripts.set(script, done.add(state));
 
     try {
       const data = JSON.parse(script.textContent);
-      if (!isObject(data)) { throw new Error("Expected a JSON object"); }
+      if (!isObject(data)) {
+        throw new Error("Expected a JSON object");
+      }
       merge(state, data);
     } catch (error) {
       console.error("downflow: invalid flow-state", script, error);
@@ -2275,14 +2294,16 @@ export class Application {
 
   _applySeeds() {
     for (const _script of this.rootElement.querySelectorAll(SEEDS)) {
-      const script = /** @type {HTMLScriptElement} */ (_script)
+      const script = /** @type {HTMLScriptElement} */ (_script);
       const to = script.getAttribute("flow-state");
 
       if (to === "$app") {
         this._applySeed(script, this.state);
       } else if (to?.startsWith("*")) {
         const controller = this.getClosestController(script, to.slice(1));
-        if (controller) { this._applySeed(script, controller.state); }
+        if (controller) {
+          this._applySeed(script, controller.state);
+        }
       } else {
         console.warn(`downflow: unknown flow-state "${to}"`, script);
       }

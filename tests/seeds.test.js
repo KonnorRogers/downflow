@@ -2,10 +2,9 @@ import { aTimeout, fixture } from "@open-wc/testing";
 import { assert } from "@esm-bundle/chai";
 import { start } from "./test-helpers.js";
 import { Controller } from "downflow";
-import Sinon from "sinon"
+import Sinon from "sinon";
 
-
-const html = String.raw
+const html = String.raw;
 
 const seed = (to, data) =>
   `<script type="application/json" flow-state="${to}">${JSON.stringify(data)}</script>`;
@@ -14,7 +13,7 @@ test("seeds application state", async () => {
   const application = start();
   application.state = {};
 
-  const expectedName = "Konnor"
+  const expectedName = "Konnor";
   const el = await fixture(
     `<div>
       ${seed("$app", { user: { name: expectedName } })}
@@ -26,19 +25,18 @@ test("seeds application state", async () => {
   assert.equal(el.querySelector("span").textContent, expectedName);
 });
 
-
 test("Should properly seed out of order scripts", async () => {
   start();
 
-  const name = "Konnor"
+  const name = "Konnor";
   const el = await fixture(html`
     <div>
-      <input flow-bind="name">
-      ${seed("$app", {name: name})}
+      <input flow-bind="name" />
+      ${seed("$app", { name: name })}
     </div>
   `);
 
-  await aTimeout(0)
+  await aTimeout(0);
   assert.equal(el.querySelector("input").value, name);
 });
 
@@ -47,36 +45,36 @@ test("Should properly seed when application state called later", async () => {
 
   const el = await fixture(html`
     <div>
-      <input flow-bind="name">
+      <input flow-bind="name" />
       ${seed("$app", { name: "Bar" })}
     </div>
   `);
 
   application.state = {
     name: "Foo",
-  }
+  };
 
-  await aTimeout(0)
+  await aTimeout(0);
   assert.equal(el.querySelector("input").value, "Bar");
 });
 
 test("Should properly seed when application state called later", async () => {
   const application = start();
 
-  const newName = "Foo"
+  const newName = "Foo";
 
   const el = await fixture(html`
     <div>
-      <input flow-bind="name">
+      <input flow-bind="name" />
       ${seed("$app", { name: "Bar" })}
     </div>
   `);
 
   application.state = {
     name: newName,
-  }
+  };
 
-  await aTimeout(0)
+  await aTimeout(0);
   // the seed from "Bar" should win here.
   assert.equal(el.querySelector("input").value, "Bar");
 });
@@ -123,7 +121,9 @@ test("seeds a controller and keeps its other defaults", async () => {
   application.register(
     class extends Controller {
       static controllerName = "counter";
-      initialize() { this.state = { count: 0, label: "clicks" }; }
+      initialize() {
+        this.state = { count: 0, label: "clicks" };
+      }
     },
   );
 
@@ -174,8 +174,14 @@ test("only the nearest controller of that name is seeded", async () => {
     </div>`);
   await aTimeout(1);
 
-  assert.equal(application.getController(el.querySelector("#a"), "item").state.n, "a");
-  assert.equal(application.getController(el.querySelector("#b"), "item").state.n, "b");
+  assert.equal(
+    application.getController(el.querySelector("#a"), "item").state.n,
+    "a",
+  );
+  assert.equal(
+    application.getController(el.querySelector("#b"), "item").state.n,
+    "b",
+  );
 });
 
 test("multiple scripts deep merge, later wins, arrays are replaced", async () => {

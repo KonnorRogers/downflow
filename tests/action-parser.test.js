@@ -252,7 +252,6 @@ test("Should capture nested options", () => {
   assert.equal(obj.actionOptions.length, 0);
 });
 
-
 test("Should properly report $ controllers", () => {
   let action = "submit->$form#doThing";
 
@@ -266,7 +265,7 @@ test("Should properly report $ controllers", () => {
   assert.equal(obj.controllerFunction, "doThing");
   assert.equal(obj.globalTarget, null);
   assert.equal(obj.actionOptions.length, 0);
-})
+});
 
 test("Should properly report $ controllers", () => {
   let action = "submit->$app#doThing";
@@ -281,4 +280,4 @@ test("Should properly report $ controllers", () => {
   assert.equal(obj.controllerFunction, "doThing");
   assert.equal(obj.globalTarget, null);
   assert.equal(obj.actionOptions.length, 0);
-})
+});

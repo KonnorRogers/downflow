@@ -131,12 +131,12 @@ export class Controller {
   }
 
   get formState() {
-    const form = this.form
+    const form = this.form;
     if (form) {
       return this.application._fieldsForForm(this.form);
     }
 
-    return null
+    return null;
   }
 
   initialize() {}

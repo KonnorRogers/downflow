@@ -220,7 +220,7 @@ export class ActionParser {
 
     if (scanner.currentCharacter === "*") {
       // Just drop the star. Its just there for consistency.
-      scanner.pop()
+      scanner.pop();
     }
 
     // in case someone does something liek `click->#foo`, we accept there's no controller name.
