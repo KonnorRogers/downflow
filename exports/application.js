@@ -245,6 +245,12 @@ export class Application {
     this._seededScripts = new WeakMap();
 
     /**
+     * Elements which have `flow-text` which have already been seeded.
+     * @type {WeakSet<Element>}
+     */
+    this._seededText = new WeakSet()
+
+    /**
      * What a bound element's scope resolved to the last time its bindings
      * were reconciled. Lets effects skip the ancestor walks on every run.
      * Valid until the element is next reconciled (or loses its bindings).
@@ -1874,18 +1880,30 @@ export class Application {
    * @param {Element} el
    */
   _effectText(el) {
-    let text = this.parseTextBinding(el);
+    const binding = this.getTextBinding(el)?.trim();
+    if (!binding) return;
 
-    /**
-     * Should only be null if no binding found.
-     */
+    // Until downflow has rendered this element once, server text is left alone
+    // if the key has no value. If we can, we use that text as the value.
+    if (!this._seededText.has(el)) {
+      if (this.resolveFiltered(el, binding) === undefined) {
+        this._seedFromText(el, binding);
+
+        if (this.resolveFiltered(el, binding) === undefined) {
+          return;
+        }
+      }
+
+      this._seededText.add(el);
+    }
+
+    const text = this.parseTextBinding(el);
+
     if (text == null) {
       return;
     }
 
-    if (el.textContent !== text) {
-      el.textContent = text;
-    }
+    if (el.textContent !== text) el.textContent = text;
   }
 
   /**
@@ -1899,7 +1917,8 @@ export class Application {
     for (const [attr, key] of pairs) {
       const value = this.resolveFiltered(el, key);
 
-      if (value == null || typeof value === "boolean") {
+      if (value === undefined) { continue; } // Unseeded.
+      if (value === null || typeof value === "boolean") {   // was actually seed
         el.toggleAttribute(attr, Boolean(value));
       } else {
         el.setAttribute(attr, String(value));
@@ -1965,8 +1984,11 @@ export class Application {
     }
 
     for (const [prop, key] of pairs) {
+      const value = this.resolveFiltered(el, key);
+      if (value === undefined) continue; // This was not seeded
+
       // @ts-expect-error
-      el[prop] = this.resolveFiltered(el, key);
+      el[prop] = value
     }
   }
 
@@ -2307,6 +2329,35 @@ export class Application {
       } else {
         console.warn(`downflow: unknown flow-state "${to}"`, script);
       }
+    }
+  }
+
+
+  /**
+   * @param {Element} el
+   * @param {string} binding
+   */
+  _seedFromText(el, binding) {
+    if (binding.startsWith("!") || binding.includes("|")) return;
+
+    const text = el.textContent?.trim();
+    if (!text || el.children.length > 0) return;
+
+    const { scopeString, keys } = this._parseReference(binding);
+    if ((scopeString || this.getClosestScopeString(el)) === "$formFields") return;
+    if (keys.some((key) => UNSAFE_KEYS.includes(key))) return;
+
+    const root = this.resolveScope(el, scopeString); // null until a controller is ready
+    if (!root) return;
+
+    const path = [...keys];
+    const last = path.pop();
+    const obj = dig_p(root, ...path);
+
+    // @ts-expect-error
+    if (obj && typeof obj === "object" && obj[last] === undefined) {
+      // @ts-expect-error
+      obj[last] = text;
     }
   }
 }
