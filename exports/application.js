@@ -9,7 +9,12 @@ export { Controller };
 const SEEDS = 'script[type="application/json"][flow-state]';
 const UNSAFE_KEYS = ["__proto__", "constructor", "prototype"];
 
-const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+/**
+ * @param {any} v
+ */
+function isObject (v) {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
 
 /**
  * @param {Object} target
