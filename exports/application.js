@@ -6,6 +6,36 @@ import { EffectScheduler } from "./effect-scheduler.js";
 
 export { Controller };
 
+const SEEDS = 'script[type="application/json"][flow-state]';
+const UNSAFE_KEYS = ["__proto__", "constructor", "prototype"];
+
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * @param {Object} target
+ * @param {Object} source
+ */
+function merge(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (UNSAFE_KEYS.includes(key)) { continue; } // prevents prototype pollution
+
+    const own = Object.getOwnPropertyDescriptor(target, key);
+    if (own?.get && !own.set) { continue; }
+    if (typeof own?.value === "function") { continue; }
+
+    // @ts-expect-error
+    if (isObject(value) && isObject(target[key])) {
+      // @ts-expect-error
+      merge(target[key], value);
+    } else {
+      // @ts-expect-error
+      target[key] = value;
+    }
+  }
+}
+
+
+
 /**
  * @typedef {Object} EffectPlugin
  * @property {string} name
@@ -202,6 +232,8 @@ export class Application {
     this._referenceCache = new Map();
     /** @type {Map<string, Array<import("../internal/action-parser.js").ParsedAction>>} */
     this._actionCache = new Map();
+
+    this._seededScripts = new WeakMap();
 
     /**
      * What a bound element's scope resolved to the last time its bindings
@@ -533,10 +565,13 @@ export class Application {
   set state(ctx) {
     if (isRef(ctx)) {
       this._stateRef.value = ctx.value;
-      return;
+    } else {
+      this._stateRef.value = ctx;
     }
 
-    this._stateRef.value = ctx;
+    if (this.started) {
+      this._applySeeds();
+    }
   }
 
   /**
@@ -1002,6 +1037,8 @@ export class Application {
     }
 
     this.flushChanges(() => {
+      this._applySeeds();
+
       /** @type {Set<Element>} */
       const visited = new Set();
 
@@ -1075,6 +1112,8 @@ export class Application {
     const seen = new Set();
 
     this.flushChanges(() => {
+      this._applySeeds();
+
       // Walk the DOM. Find any changes and upgrade / downgrade accordingly.
       this.walkElements(root, (el) => {
         seen.add(el);
@@ -1290,6 +1329,16 @@ export class Application {
       });
       inst.initialize();
       map.set(controllerName, inst);
+
+      for (const _script of el.querySelectorAll(SEEDS)) {
+        const script = /** @type {HTMLScriptElement} */ (_script)
+        const owner = script?.parentElement?.closest(
+          `[${this.controllerAttribute}~="${CSS.escape(controllerName)}"]`,
+        );
+        if (owner === el && script.getAttribute("flow-state") === `*${controllerName}`) {
+          this._applySeed(script, inst.state);
+        }
+      }
     }
 
     if (!inst.isConnected) {
@@ -2198,6 +2247,41 @@ export class Application {
     const { name, form } = /** @type {HTMLInputElement} */ (el);
     if (name && form)
       this._fieldsForForm(form)[name] = this._readFormControl(el);
+  }
+
+/**
+ * @param {HTMLScriptElement} script
+ * @param {Object} state
+ */
+  _applySeed(script, state) {
+    const done = this._seededScripts.get(script) ?? new WeakSet();
+    if (done.has(state) || !script.textContent?.trim()) { return; }
+
+    this._seededScripts.set(script, done.add(state));
+
+    try {
+      const data = JSON.parse(script.textContent);
+      if (!isObject(data)) { throw new Error("Expected a JSON object"); }
+      merge(state, data);
+    } catch (error) {
+      console.error("downflow: invalid flow-state", script, error);
+    }
+  }
+
+  _applySeeds() {
+    for (const _script of this.rootElement.querySelectorAll(SEEDS)) {
+      const script = /** @type {HTMLScriptElement} */ (_script)
+      const to = script.getAttribute("flow-state");
+
+      if (to === "$app") {
+        this._applySeed(script, this.state);
+      } else if (to?.startsWith("*")) {
+        const controller = this.getClosestController(script, to.slice(1));
+        if (controller) { this._applySeed(script, controller.state); }
+      } else {
+        console.warn(`downflow: unknown flow-state "${to}"`, script);
+      }
+    }
   }
 }
 
