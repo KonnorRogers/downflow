@@ -1910,6 +1910,30 @@ var EffectScheduler = class {
 };
 
 // exports/application.js
+var SEEDS = 'script[type="application/json"][flow-state]';
+var UNSAFE_KEYS = ["__proto__", "constructor", "prototype"];
+function isObject2(v) {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
+function merge(target, source) {
+  for (const [key, value] of Object.entries(source)) {
+    if (UNSAFE_KEYS.includes(key)) {
+      continue;
+    }
+    const own = Object.getOwnPropertyDescriptor(target, key);
+    if (own?.get && !own.set) {
+      continue;
+    }
+    if (typeof own?.value === "function") {
+      continue;
+    }
+    if (isObject2(value) && isObject2(target[key])) {
+      merge(target[key], value);
+    } else {
+      target[key] = value;
+    }
+  }
+}
 function dig(obj, ...args) {
   let current = obj;
   for (const key of args) {
@@ -1979,6 +2003,7 @@ var Application = class {
     this._textBindingCache = /* @__PURE__ */ new Map();
     this._referenceCache = /* @__PURE__ */ new Map();
     this._actionCache = /* @__PURE__ */ new Map();
+    this._seededScripts = /* @__PURE__ */ new WeakMap();
     this._bindingInfo = /* @__PURE__ */ new Map();
     this.scopeAttribute = "flow-scope";
     this.bindAttribute = "flow-bind";
@@ -2204,9 +2229,12 @@ var Application = class {
   set state(ctx) {
     if (isRef(ctx)) {
       this._stateRef.value = ctx.value;
-      return;
+    } else {
+      this._stateRef.value = ctx;
     }
-    this._stateRef.value = ctx;
+    if (this.started) {
+      this._applySeeds();
+    }
   }
   /**
    * Flushes changes and pauses the observer.
@@ -2585,6 +2613,7 @@ var Application = class {
       }
     }
     this.flushChanges(() => {
+      this._applySeeds();
       const visited = /* @__PURE__ */ new Set();
       const visit = (el) => {
         if (visited.has(el)) return;
@@ -2640,6 +2669,7 @@ var Application = class {
   reconcile(root = this.rootElement) {
     const seen = /* @__PURE__ */ new Set();
     this.flushChanges(() => {
+      this._applySeeds();
       this.walkElements(root, (el) => {
         seen.add(el);
         this._reconcileElement(el);
@@ -2831,6 +2861,18 @@ var Application = class {
       });
       inst.initialize();
       map.set(controllerName, inst);
+      for (const _script of el.querySelectorAll(SEEDS)) {
+        const script = (
+          /** @type {HTMLScriptElement} */
+          _script
+        );
+        const owner = script?.parentElement?.closest(
+          `[${this.controllerAttribute}~="${CSS.escape(controllerName)}"]`
+        );
+        if (owner === el && script.getAttribute("flow-state") === `*${controllerName}`) {
+          this._applySeed(script, inst.state);
+        }
+      }
     }
     if (!inst.isConnected) {
       inst.isConnected = true;
@@ -3583,6 +3625,45 @@ var Application = class {
     if (name && form)
       this._fieldsForForm(form)[name] = this._readFormControl(el);
   }
+  /**
+   * @param {HTMLScriptElement} script
+   * @param {Object} state
+   */
+  _applySeed(script, state) {
+    const done = this._seededScripts.get(script) ?? /* @__PURE__ */ new WeakSet();
+    if (done.has(state) || !script.textContent?.trim()) {
+      return;
+    }
+    this._seededScripts.set(script, done.add(state));
+    try {
+      const data = JSON.parse(script.textContent);
+      if (!isObject2(data)) {
+        throw new Error("Expected a JSON object");
+      }
+      merge(state, data);
+    } catch (error) {
+      console.error("downflow: invalid flow-state", script, error);
+    }
+  }
+  _applySeeds() {
+    for (const _script of this.rootElement.querySelectorAll(SEEDS)) {
+      const script = (
+        /** @type {HTMLScriptElement} */
+        _script
+      );
+      const to = script.getAttribute("flow-state");
+      if (to === "$app") {
+        this._applySeed(script, this.state);
+      } else if (to?.startsWith("*")) {
+        const controller = this.getClosestController(script, to.slice(1));
+        if (controller) {
+          this._applySeed(script, controller.state);
+        }
+      } else {
+        console.warn(`downflow: unknown flow-state "${to}"`, script);
+      }
+    }
+  }
 };
 function hasElement(nodes) {
   for (const node of nodes) {
@@ -3651,4 +3732,4 @@ export {
   * @license MIT
   **)
 */
-//# sourceMappingURL=chunk-GO75XURA.js.map
+//# sourceMappingURL=chunk-XLZK5U5E.js.map
