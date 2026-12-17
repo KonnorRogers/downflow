@@ -2004,6 +2004,7 @@ var Application = class {
     this._referenceCache = /* @__PURE__ */ new Map();
     this._actionCache = /* @__PURE__ */ new Map();
     this._seededScripts = /* @__PURE__ */ new WeakMap();
+    this._seededText = /* @__PURE__ */ new WeakSet();
     this._bindingInfo = /* @__PURE__ */ new Map();
     this.scopeAttribute = "flow-scope";
     this.bindAttribute = "flow-bind";
@@ -3308,13 +3309,22 @@ var Application = class {
    * @param {Element} el
    */
   _effectText(el) {
-    let text = this.parseTextBinding(el);
+    const binding = this.getTextBinding(el)?.trim();
+    if (!binding) return;
+    if (!this._seededText.has(el)) {
+      if (this.resolveFiltered(el, binding) === void 0) {
+        this._seedFromText(el, binding);
+        if (this.resolveFiltered(el, binding) === void 0) {
+          return;
+        }
+      }
+      this._seededText.add(el);
+    }
+    const text = this.parseTextBinding(el);
     if (text == null) {
       return;
     }
-    if (el.textContent !== text) {
-      el.textContent = text;
-    }
+    if (el.textContent !== text) el.textContent = text;
   }
   /**
    * @param {Element} el
@@ -3326,7 +3336,10 @@ var Application = class {
     }
     for (const [attr, key] of pairs) {
       const value = this.resolveFiltered(el, key);
-      if (value == null || typeof value === "boolean") {
+      if (value === void 0) {
+        continue;
+      }
+      if (value === null || typeof value === "boolean") {
         el.toggleAttribute(attr, Boolean(value));
       } else {
         el.setAttribute(attr, String(value));
@@ -3376,7 +3389,9 @@ var Application = class {
       return;
     }
     for (const [prop, key] of pairs) {
-      el[prop] = this.resolveFiltered(el, key);
+      const value = this.resolveFiltered(el, key);
+      if (value === void 0) continue;
+      el[prop] = value;
     }
   }
   /**
@@ -3666,6 +3681,26 @@ var Application = class {
       }
     }
   }
+  /**
+   * @param {Element} el
+   * @param {string} binding
+   */
+  _seedFromText(el, binding) {
+    if (binding.startsWith("!") || binding.includes("|")) return;
+    const text = el.textContent?.trim();
+    if (!text || el.children.length > 0) return;
+    const { scopeString, keys } = this._parseReference(binding);
+    if ((scopeString || this.getClosestScopeString(el)) === "$formFields") return;
+    if (keys.some((key) => UNSAFE_KEYS.includes(key))) return;
+    const root = this.resolveScope(el, scopeString);
+    if (!root) return;
+    const path = [...keys];
+    const last = path.pop();
+    const obj = dig_p(root, ...path);
+    if (obj && typeof obj === "object" && obj[last] === void 0) {
+      obj[last] = text;
+    }
+  }
 };
 function hasElement(nodes) {
   for (const node of nodes) {
@@ -3734,4 +3769,4 @@ export {
   * @license MIT
   **)
 */
-//# sourceMappingURL=chunk-274ZJ23E.js.map
+//# sourceMappingURL=chunk-6NOI6SOH.js.map
